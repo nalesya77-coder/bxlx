@@ -40,8 +40,12 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (s, n) => String(s || '').trim().slice(0, n);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // tanggal WIB
 const BONUS = 200;
-const OWNER_HASH = '5406e4da7c6665c0bac5339ecb203d97:d19e5270f12303a1f21aaf74ac032ceaad9a2ceea963c8c13344e08d6c9436c0';
+const OWNER_HASH = '2b399d0d24bea22697337c7cc255a6a8:128135bc49fa11b437318b97c69419626f6f9038840632c3f55feb08ad6c5b1d';
 const NAMES = 'AlyaMoon NaylaCute CitraGlow ZeeLuna PutriVibes NadiaStar AurelSky SalsaDream KeyshaX DindaBloom NazwaQueen ShaniaLove MelatiCloud VinaSweet AnindyaRose SyifaMoon CacaLuv LiviaStar TiaraGlow NabilaSky KaylaDream AishaVibes BellaSun NayraCute RaraMoon ZahraBloom MeyshaX LunaAngel DheaStar SellyGlow AmiraCloud NauraLove KeishaRose FiraDream AlyaVibes NisaMoon TasyaCute VanyaSky MilaBloom CelineStar RizkyX FarelMoon DimasSky RafiGlow ArkanVibes RizalStar FahriX DaffaCloud RevanDream AlvinZone RakaStorm BimaKnight ZidanMoon RendySky AditVibes FarhanX RianGlow IlhamStar GilangZone RaflyDream AldoCloud NaufalX KevinStorm BagasMoon DioKnight RanggaSky FikriGlow AryaVibes RizwanStar HafizZone DavinX RenoCloud AkbarDream YudaStorm RafaelMoon FathanSky RobbyGlow EvanStar DickyZone AmmarX AdrianX FarelZ RizkyNova DavinSky AlvaroX Rafzan DimasVex Aldrian FathanZ ReyhanX Zayden Arsenio RafkaMoon Naufan RanggaX KeanuSky Bastian Rizvan Elvano Fahreza Ravindra DaffaZ Alfaro ZidanX RendyNova Aksara Fikran RayyanX Erlangga VinoSky'.split(' ');
+const NAMES2 = 'Alesha Keynara Vellina Zhafira Nayomi Calista Elzara Meisya Arunika Ceylina Davina Azkira Felisha Keisya Alverina Syakila Narelle Zeline Aurelka Vania Clarissa Naylani Jeslyn Elvara Shanum Kirana Velicia Azalea Renata Queenza Meliora Alzena Cintara Naresha Veloura Kireina Adelia Zivana Lareina Aneska Yovita Kaluna Elnara Sereina Marcellia Zafrina Keysha Aluna Veyra Nasywa Clarine Elvina Jovanka Nindya Arlena Zerlina Maureen Felicia Kaylani Shavira Aurelia Luvina Anindita Keziah Yumna Lavanya Cessia Nauriel Alisha Zaylina Miranti Valeska Renesmee Kalista Syelina Elora Nayara Jovita Azzura Melinda Zafelia Kayrina Savina Lestari Arzella Nayela Vionna Seraphina Althea Zivella Keandra Mavira Liora Anzella Velina Syakira Evania Caleya Raline Azmira Ravel Zayden Alvaro Keanu Daryan Veyron Rafandra Elvano Zhafran Kenzie Arsenio Davrel Naufal Reyvanno Althaf Jovian Zayyan Kaizar Ravindra Elzian Farel Naren Vianzo Adriel Zavian Kalandra Rasyid Aksara Jefran Alfariz Kenzo Rayden Denzel Arvian Zevran Mahendra Rendra Azriel Gavriel Fathir Kaivan Zayriel Erlangga Revano Nazzar Althario Bimantara Reyhan Davian Arjuna Kairan Varel Zidan Rafka Elvano Yudhistira Faizal Jovarel Alzaki Raynald Daffa Zayrul Kavin Rasyan Nandito Arshaka Vino Zevano Fakhri Almer Rafzan Keivan Zulfikar Renzo Adhitya Jovan Arkan Farelino Gavino Naufan Zayrendra Kalvin Ravelio Elgan Farrel Azka Reynaldo Damar Alviano Zefanya Raka Kaysan Vardhan Jefri Arzaki Nizam Davero Rasyaka Elvanoir Zaykiel'.split(' ');
+const ASK_LIMIT = 5;
+const closedInfo = db => { const c = db.settings.closed; return c && c.on && (!c.until || c.until > Date.now()) ? { title: c.title, text: c.text, until: c.until || 0 } : null; };
+const blocked = (db, a) => { if (!a.owner && closedInfo(db)) fail('Website sedang ditutup sementara.', 503); };
 const hashPw = (pw, salt = rid()) => salt + ':' + crypto.scryptSync(pw, salt, 32).toString('hex');
 const checkPw = (pw, stored) => crypto.timingSafeEqual(Buffer.from(hashPw(pw, stored.split(':')[0])), Buffer.from(stored));
 
@@ -52,6 +56,14 @@ function migrate(db) {
     db.accounts.nyxel = { name: 'Nyxel', points: 0, owner: true, pass: OWNER_HASH };
     db.top = ['', '', ''];
     db.dirty = true;
+  }
+  if (!db.questions) { db.questions = []; db.dirty = true; }
+  if (!db.names2) {
+    for (const n of NAMES2) {
+      const k = n.toLowerCase();
+      if (!db.accounts[k]) db.accounts[k] = { name: n, points: Math.round(5 + Math.pow(crypto.randomInt(0, 1000) / 1000, 1.5) * 294) * 10 };
+    }
+    db.names2 = true; db.dirty = true;
   }
   // lupa/ganti HP owner: isi OWNER_RESET di Vercel dengan kata apa saja yang baru
   const reset = process.env.OWNER_RESET;
@@ -75,6 +87,11 @@ function auth(req, db) {
   if (!a || !a.sess || a.sess !== sha(t) || a.dev !== devHash(req)) fail('Silakan login dulu.', 401);
   return [a.name.toLowerCase(), a];
 }
+function staff(req, db) {
+  const [, a] = auth(req, db);
+  if (!a.owner && !a.cs) fail('Khusus tim CS.', 403);
+  return a;
+}
 function owner(req, db) {
   const [, a] = auth(req, db);
   if (!a.owner) fail('Khusus owner.', 403);
@@ -95,7 +112,9 @@ function board(db) {
 const me = (db, k) => {
   const a = db.accounts[k];
   return {
-    name: a.name, owner: !!a.owner, points: a.points,
+    name: a.name, owner: !!a.owner, cs: !!a.cs, points: a.points,
+    ask: { used: db.questions.filter(q => q.user === k && q.day === today()).length, limit: ASK_LIMIT },
+    questions: db.questions.filter(q => q.user === k).slice(-20).reverse().map(q => ({ id: q.id, date: q.date, product: q.product, text: q.text, answer: q.answer, by: q.by })),
     orders: db.orders.filter(o => o.user === k).slice(-30).reverse().map(({ user, req, ...o }) => o),
     request: a.req && a.req.status === 'wait' && a.req.exp > Date.now() ? { id: a.req.id, agent: a.req.agent } : null
   };
@@ -119,6 +138,7 @@ const api = {
   'POST /api/register'(req, body, files, db) {
     const name = newName(db, body.name), pw = String(body.password || '');
     if (pw.length < 6 || pw.length > 72) fail('Password minimal 6 karakter.');
+    if (closedInfo(db)) fail('Website sedang ditutup sementara.', 503);
     let a = find(db, name);
     if (a && (a.pass || a.owner)) fail('Nama sudah dipakai. Tekan Login.');
     if (!a) a = db.accounts[name.toLowerCase()] = { name, points: 0 };
@@ -132,6 +152,7 @@ const api = {
     const a = find(db, body.name), pw = String(body.password || '').slice(0, 72);
     if (a && !a.pass) fail('Nama ini belum punya password. Tekan Daftar.');
     if (!a || !checkPw(pw, a.pass)) fail('Nama atau password salah.', 400, 'l');
+    blocked(db, a);
     const dev = devHash(req);
     if (!a.dev || a.dev === dev) return signIn(db, a, dev);
     a.req = { id: rid(), dev, status: 'wait', exp: Date.now() + 180e3, agent: text(req.headers['user-agent'], 90) };
@@ -151,14 +172,51 @@ const api = {
     db.dirty = true;
     return {};
   },
+  'GET /api/status'(req, body, files, db) {
+    return { closed: closedInfo(db), now: Date.now() };
+  },
+  'POST /api/ask'(req, body, files, db) {
+    const [k, a] = auth(req, db);
+    blocked(db, a);
+    const msg = text(body.text, 300);
+    if (msg.length < 5) fail('Pertanyaan minimal 5 huruf.');
+    if (db.questions.filter(q => q.user === k && q.day === today()).length >= ASK_LIMIT) fail('Batas ' + ASK_LIMIT + ' pertanyaan per hari sudah habis. Coba lagi besok.');
+    const p = db.products.find(x => x.id === body.productId);
+    db.questions.push({ id: rid().slice(0, 10), user: k, name: a.name, day: today(), date: Date.now(), product: p ? p.name : '', text: msg, answer: '', by: '' });
+    if (db.questions.length > 1500) db.questions = db.questions.slice(-1500);
+    db.dirty = true;
+    return { me: me(db, k) };
+  },
+  'GET /api/cs/data'(req, body, files, db) {
+    staff(req, db);
+    const list = db.questions.filter(q => !q.answer).slice(-100).concat(db.questions.filter(q => q.answer).slice(-30));
+    return { questions: list.map(({ user, day, ...q }) => q) };
+  },
+  'POST /api/cs/answer'(req, body, files, db) {
+    const a = staff(req, db), q = db.questions.find(x => x.id === body.id), msg = text(body.text, 500);
+    if (!q) fail('Pertanyaan tidak ditemukan');
+    if (!msg) fail('Jawaban tidak boleh kosong');
+    q.answer = msg; q.by = a.name; q.ansDate = Date.now();
+    db.dirty = true;
+    return {};
+  },
+  'POST /api/owner/close'(req, body, files, db) {
+    owner(req, db);
+    const until = body.until || 0;
+    if (until && !whole(until, 1, 4e12)) fail('Waktu buka tidak valid');
+    db.settings.closed = { on: !!body.on, title: text(body.title, 40) || 'Ditutup sementara', text: text(body.text, 300), until };
+    db.dirty = true;
+    return {};
+  },
   'GET /api/state'(req, body, files, db) {
     const [k, a] = auth(req, db);
     let bonus = 0;
     if (a.bonus && a.lastBonus !== today()) { a.lastBonus = today(); a.points += bonus = BONUS; db.dirty = true; }
-    return { v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), bonus };
+    return { now: Date.now(), closed: closedInfo(db), team: Object.values(db.accounts).filter(x => x.cs).map(x => x.name), v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), bonus };
   },
   'POST /api/redeem'(req, body, files, db) {
     const [k, a] = auth(req, db);
+    blocked(db, a);
     const code = db.codes.find(c => c.h === sha(norm(body.code)));
     if (!code) fail('Kode tidak valid', 400, 'r');
     if (code.used.includes(k) || code.used.length >= code.max) fail('Kode ini sudah terpakai');
@@ -169,6 +227,7 @@ const api = {
   },
   'POST /api/buy'(req, body, files, db) {
     const [k, a] = auth(req, db);
+    blocked(db, a);
     const reqId = text(body.reqId, 40);
     if (!reqId) fail('Permintaan tidak valid');
     const before = db.orders.find(o => o.user === k && o.req === reqId);
@@ -176,11 +235,14 @@ const api = {
     const p = db.products.find(x => x.id === body.productId);
     const v = p && p.variants[body.variant];
     if (!v) fail('Produk tidak ditemukan');
-    if (p.sold) fail('Stok habis');
+    if (p.launchAt && p.launchAt > Date.now()) fail('Produk ini belum dirilis.');
+    if (p.sold || (p.stock != null && p.stock <= 0)) fail('Stok habis');
     const price = Math.round(v.price * (100 - p.discount) / 100);
     if (price !== body.price) fail('Harga baru saja berubah, cek lagi.');
     if (a.points < price) fail('Poin tidak cukup');
     a.points -= price;
+    if (p.stock != null) p.stock--;
+    db.v++;
     const order = { id: 'BXL-' + crypto.randomBytes(4).toString('hex').toUpperCase(), user: k, req: reqId,
       buyer: a.name, name: p.name + (p.variants.length > 1 ? ' (' + v.name + ')' : ''), price, date: Date.now() };
     db.orders.push(order);
@@ -194,7 +256,7 @@ const api = {
       seedLeft: db.codes.filter(c => c.seed && !c.used.length).length,
       orders: db.orders.slice(-50).reverse().map(({ user, req, ...o }) => o),
       top: db.top,
-      users: Object.entries(db.accounts).filter(([, a]) => !a.owner).map(([key, a]) => ({ key, name: a.name, points: a.points, registered: !!a.pass, bonus: !!a.bonus })).sort((x, y) => x.name.localeCompare(y.name))
+      users: Object.entries(db.accounts).filter(([, a]) => !a.owner).map(([key, a]) => ({ key, cs: !!a.cs, name: a.name, points: a.points, registered: !!a.pass, bonus: !!a.bonus })).sort((x, y) => x.name.localeCompare(y.name))
     };
   },
   'POST /api/owner/code'(req, body, files, db) {
@@ -243,10 +305,12 @@ const api = {
     if (!whole(body.points, 0, 1e9)) fail('Poin tidak valid');
     if (nk !== key && find(db, nk)) fail('Nama itu sudah dipakai');
     a.name = name; a.points = body.points;
+    if (body.cs !== undefined) a.cs = !!body.cs;
     if (body.release) { delete a.pass; delete a.dev; delete a.sess; delete a.req; }
     if (nk !== key) {
       db.accounts[nk] = a; delete db.accounts[key]; delete a.sess;
       db.orders.forEach(o => { if (o.user === key) o.user = nk; });
+      db.questions.forEach(q => { if (q.user === key) q.user = nk; });
       db.codes.forEach(c => { c.used = c.used.map(u => u === key ? nk : u); });
       db.top = db.top.map(t => t === key ? nk : t);
     }
@@ -261,9 +325,13 @@ const api = {
     const variants = (Array.isArray(body.variants) ? body.variants : []).map(v => ({ name: text(v.name, 40), price: v.price }));
     if (!variants.length || !variants.every(v => whole(v.price, 1, 1e8))) fail('Harga harus angka lebih dari 0');
     if (!whole(body.discount, 0, 99)) fail('Diskon harus 0 sampai 99');
+    const stock = body.stock == null ? null : body.stock;
+    if (stock !== null && !whole(stock, 0, 1e6)) fail('Stok harus angka 0 atau lebih');
+    const launchAt = body.launchAt || 0;
+    if (launchAt && !whole(launchAt, 1, 4e12)) fail('Waktu rilis tidak valid');
     const img = image(body.img, old && old.img, files);
     if (!img) fail('Pilih foto produk');
-    const p = { id: old ? old.id : 'p' + Date.now(), name, variants, discount: body.discount, badge: text(body.badge, 16), desc: text(body.desc, 200), sold: !!body.sold, img };
+    const p = { id: old ? old.id : 'p' + Date.now(), name, variants, discount: body.discount, badge: text(body.badge, 16), desc: text(body.desc, 200), sold: !!body.sold, stock, launchAt, img };
     if (old) Object.assign(old, p); else db.products.push(p);
     db.v++; db.dirty = true;
     return {};
