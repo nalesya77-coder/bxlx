@@ -20,7 +20,8 @@ async function load() {
   if (!cache || cache.rev !== rev) {
     let [raw, r] = await redis('MGET', 'bxl:db', 'bxl:rev');
     if (!raw) {
-      await redis('SET', 'bxl:db', fs.readFileSync(path.join(__dirname, 'seed.json'), 'utf8'), 'NX');
+      let seed; try { seed = fs.readFileSync(path.join(__dirname, 'seed.json'), 'utf8'); } catch { fail('Data awal belum ada.', 503); }
+      await redis('SET', 'bxl:db', seed, 'NX');
       [raw, r] = await redis('MGET', 'bxl:db', 'bxl:rev');
     }
     cache = { raw, rev: r || '0' };
@@ -40,11 +41,46 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (s, n) => String(s || '').trim().slice(0, n);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // tanggal WIB
 const BONUS = 200;
-const OWNER_HASH = '2b399d0d24bea22697337c7cc255a6a8:128135bc49fa11b437318b97c69419626f6f9038840632c3f55feb08ad6c5b1d';
+const OWNER_HASH = 'aefa33f252075fe69b32265fade4686b:a9c836b64fe0efaf8d53e76660800ccdd648d354e7bcd67d222958ab60516520';
 const NAMES = 'AlyaMoon NaylaCute CitraGlow ZeeLuna PutriVibes NadiaStar AurelSky SalsaDream KeyshaX DindaBloom NazwaQueen ShaniaLove MelatiCloud VinaSweet AnindyaRose SyifaMoon CacaLuv LiviaStar TiaraGlow NabilaSky KaylaDream AishaVibes BellaSun NayraCute RaraMoon ZahraBloom MeyshaX LunaAngel DheaStar SellyGlow AmiraCloud NauraLove KeishaRose FiraDream AlyaVibes NisaMoon TasyaCute VanyaSky MilaBloom CelineStar RizkyX FarelMoon DimasSky RafiGlow ArkanVibes RizalStar FahriX DaffaCloud RevanDream AlvinZone RakaStorm BimaKnight ZidanMoon RendySky AditVibes FarhanX RianGlow IlhamStar GilangZone RaflyDream AldoCloud NaufalX KevinStorm BagasMoon DioKnight RanggaSky FikriGlow AryaVibes RizwanStar HafizZone DavinX RenoCloud AkbarDream YudaStorm RafaelMoon FathanSky RobbyGlow EvanStar DickyZone AmmarX AdrianX FarelZ RizkyNova DavinSky AlvaroX Rafzan DimasVex Aldrian FathanZ ReyhanX Zayden Arsenio RafkaMoon Naufan RanggaX KeanuSky Bastian Rizvan Elvano Fahreza Ravindra DaffaZ Alfaro ZidanX RendyNova Aksara Fikran RayyanX Erlangga VinoSky'.split(' ');
 const NAMES2 = 'Alesha Keynara Vellina Zhafira Nayomi Calista Elzara Meisya Arunika Ceylina Davina Azkira Felisha Keisya Alverina Syakila Narelle Zeline Aurelka Vania Clarissa Naylani Jeslyn Elvara Shanum Kirana Velicia Azalea Renata Queenza Meliora Alzena Cintara Naresha Veloura Kireina Adelia Zivana Lareina Aneska Yovita Kaluna Elnara Sereina Marcellia Zafrina Keysha Aluna Veyra Nasywa Clarine Elvina Jovanka Nindya Arlena Zerlina Maureen Felicia Kaylani Shavira Aurelia Luvina Anindita Keziah Yumna Lavanya Cessia Nauriel Alisha Zaylina Miranti Valeska Renesmee Kalista Syelina Elora Nayara Jovita Azzura Melinda Zafelia Kayrina Savina Lestari Arzella Nayela Vionna Seraphina Althea Zivella Keandra Mavira Liora Anzella Velina Syakira Evania Caleya Raline Azmira Ravel Zayden Alvaro Keanu Daryan Veyron Rafandra Elvano Zhafran Kenzie Arsenio Davrel Naufal Reyvanno Althaf Jovian Zayyan Kaizar Ravindra Elzian Farel Naren Vianzo Adriel Zavian Kalandra Rasyid Aksara Jefran Alfariz Kenzo Rayden Denzel Arvian Zevran Mahendra Rendra Azriel Gavriel Fathir Kaivan Zayriel Erlangga Revano Nazzar Althario Bimantara Reyhan Davian Arjuna Kairan Varel Zidan Rafka Elvano Yudhistira Faizal Jovarel Alzaki Raynald Daffa Zayrul Kavin Rasyan Nandito Arshaka Vino Zevano Fakhri Almer Rafzan Keivan Zulfikar Renzo Adhitya Jovan Arkan Farelino Gavino Naufan Zayrendra Kalvin Ravelio Elgan Farrel Azka Reynaldo Damar Alviano Zefanya Raka Kaysan Vardhan Jefri Arzaki Nizam Davero Rasyaka Elvanoir Zaykiel'.split(' ');
 const ASK_LIMIT = 5;
+// ===== CS otomatis: menjawab dari data produk, tanpa menunggu owner =====
+const rupiah = n => Number(n).toLocaleString('id-ID');
+const finalPrice = (p, v) => Math.round(v.price * (100 - (p.discount || 0)) / 100);
+const prices = p => p.variants.map(v => (v.name ? v.name + ': ' : '') + rupiah(finalPrice(p, v)) + ' poin').join(', ');
+const stockText = p => {
+  if (p.launchAt && p.launchAt > Date.now()) return 'belum dirilis, rilis ' + new Date(p.launchAt + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) + ' WIB';
+  if (p.sold || p.stock === 0) return 'sedang habis';
+  return p.stock == null ? 'tersedia' : 'tersedia, sisa ' + p.stock;
+};
+function autoAnswer(db, msg, selId) {
+  const t = ' ' + String(msg).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const has = (...w) => w.some(x => t.includes(' ' + x));
+  const prods = db.products;
+  let p = prods.find(x => x.id === selId);
+  if (!p) p = prods.find(x => x.name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).some(w => w.length >= 3 && !['bot', 'official', 'auto', 'premium', 'produk', 'contoh'].includes(w) && t.includes(' ' + w)));
+  const wa = db.settings.wa;
+  const all = () => prods.map(x => '• ' + x.name + ' (' + prices(x) + ') - ' + stockText(x)).join('\n');
+  const contact = wa ? '\n\nButuh bantuan langsung? Hubungi admin lewat WhatsApp wa.me/' + wa + '.' : '';
+  if (has('terima kasih', 'makasih', 'thanks', 'thx', 'tengkyu')) return 'Sama-sama! Kalau masih ada yang ingin ditanyakan, tulis saja di sini.';
+  if (has('cara beli', 'beli', 'order', 'pesan', 'bayar', 'checkout', 'transaksi')) return 'Cara beli:\n1. Login ke akunmu.\n2. Pastikan poinmu cukup (kalau kurang, tukar kode di menu Tukar Kode).\n3. Pilih produk, tekan Beli, lalu konfirmasi.\n4. Poin terpotong otomatis dan kamu diarahkan ke WhatsApp admin untuk proses bot.' + (p ? '\n\n' + p.name + ' harganya ' + prices(p) + ' (' + stockText(p) + ').' : '');
+  if (has('tukar', 'redeem', 'kode', 'dapat poin', 'cara dapat', 'isi poin', 'top up', 'topup', 'saldo')) return 'Cara dapat poin: masukkan kode di menu Tukar Kode, lalu poin langsung masuk ke akunmu. Satu kode hanya bisa dipakai sekali. Kode didapat dari admin atau dari game di bot WhatsApp (perintah .tukarkodesaldo).';
+  if (has('diskon', 'promo', 'potongan', 'murah')) { const d = prods.filter(x => x.discount > 0); return d.length ? 'Produk yang sedang diskon:\n' + d.map(x => '• ' + x.name + ' -' + x.discount + '% (' + prices(x) + ')').join('\n') : 'Saat ini belum ada produk yang diskon. Pantau terus ya!'; }
+  if (has('harga', 'berapa', 'biaya', 'price', 'poinnya', 'tarif')) return p ? p.name + ' harganya ' + prices(p) + (p.discount ? ' (sudah diskon ' + p.discount + '%)' : '') + '.' : 'Daftar harga:\n' + all();
+  if (has('stok', 'stock', 'ready', 'tersedia', 'habis', 'sisa', 'kosong')) return p ? p.name + ' ' + stockText(p) + '.' : 'Status produk:\n' + all();
+  if (has('rilis', 'launch', 'kapan', 'segera')) { const s = p ? [p] : prods.filter(x => x.launchAt && x.launchAt > Date.now()); return s.length ? s.map(x => x.name + ' ' + stockText(x) + '.').join('\n') : 'Semua produk yang tampil sudah bisa dibeli.'; }
+  if (has('fitur', 'fungsi', 'bisa apa', 'apa itu', 'apa aja', 'apa saja', 'spesifikasi', 'deskripsi', 'jelaskan', 'detail', 'jelasin')) return p ? p.name + ': ' + p.desc + '\nHarga: ' + prices(p) + ' (' + stockText(p) + ').' : 'Produk kami:\n' + prods.map(x => '• ' + x.name + ': ' + x.desc).join('\n');
+  if (has('login', 'masuk', 'device', 'perangkat', 'hp lain', 'ganti hp', 'akun', 'password', 'lupa')) return 'Satu akun hanya bisa aktif di satu HP. Kalau login dari HP lain, akun lama akan menerima permintaan persetujuan; setujui dari HP utama. Kalau HP utama hilang atau lupa password, hubungi admin.' + contact;
+  if (has('admin', 'kontak', 'hubungi', 'nomor', 'whatsapp', 'wa ')) return 'Admin bisa dihubungi lewat WhatsApp.' + contact;
+  if (has('garansi', 'refund', 'kembali', 'error', 'gagal', 'tidak masuk', 'masalah', 'rusak', 'bug')) return 'Maaf atas kendalanya. Kirim bukti dan ID pesananmu (ada di menu Pesanan) ke admin supaya dicek.' + contact;
+  if (p) return p.name + ': ' + p.desc + '\nHarga: ' + prices(p) + ' (' + stockText(p) + ').' + '\n\nAda pertanyaan lain soal produk ini? Tulis saja.' + contact;
+  if (has('halo', 'hai', 'hi ', 'hello', 'p ', 'permisi', 'assalamualaikum', 'selamat')) return 'Halo! Aku CS otomatis BXL Official. Tanyakan soal harga, stok, fitur, cara beli, atau cara tukar kode.\n\n' + all();
+  return 'Aku CS otomatis BXL Official. Ini ringkasan produk kami:\n' + all() + '\n\nCoba tanya soal harga, stok, fitur, cara beli, atau tukar kode. Kalau butuh bantuan lain:' + (wa ? ' hubungi admin di wa.me/' + wa + '.' : ' hubungi admin.');
+}
+
 const closedInfo = db => { const c = db.settings.closed; return c && c.on && (!c.until || c.until > Date.now()) ? { title: c.title, text: c.text, until: c.until || 0 } : null; };
+const lockInfo = db => { const l = db.settings.lock; return l && l.on && (l.title || l.text) ? { id: l.id, title: l.title, text: l.text } : null; };
 const blocked = (db, a) => { if (!a.owner && closedInfo(db)) fail('Website sedang ditutup sementara.', 503); };
 const hashPw = (pw, salt = rid()) => salt + ':' + crypto.scryptSync(pw, salt, 32).toString('hex');
 const checkPw = (pw, stored) => crypto.timingSafeEqual(Buffer.from(hashPw(pw, stored.split(':')[0])), Buffer.from(stored));
@@ -58,12 +94,26 @@ function migrate(db) {
     db.dirty = true;
   }
   if (!db.questions) { db.questions = []; db.dirty = true; }
+  // skor leaderboard = total poin yang pernah didapat; belanja tidak menguranginya
+  if (!db.totalDone) {
+    const spent = {};
+    for (const o of db.orders || []) spent[o.user] = (spent[o.user] || 0) + (o.price || 0);
+    for (const [k, a] of Object.entries(db.accounts)) if (a.total === undefined) a.total = a.points + (spent[k] || 0);
+    db.totalDone = true; db.dirty = true;
+  }
   if (!db.names2) {
     for (const n of NAMES2) {
       const k = n.toLowerCase();
       if (!db.accounts[k]) db.accounts[k] = { name: n, points: Math.round(5 + Math.pow(crypto.randomInt(0, 1000) / 1000, 1.5) * 294) * 10 };
     }
     db.names2 = true; db.dirty = true;
+  }
+  // ganti password owner: isi OWNER_PASSWORD (minimal 12 karakter) di Vercel lalu redeploy
+  const np = process.env.OWNER_PASSWORD;
+  if (np && np.length >= 12 && np.length <= 72 && db.ownerPassMark !== sha('m:' + np)) {
+    const o = Object.values(db.accounts).find(a => a.owner);
+    o.pass = hashPw(np); delete o.sess; delete o.dev; delete o.req;
+    db.ownerPassMark = sha('m:' + np); db.dirty = true;
   }
   // lupa/ganti HP owner: isi OWNER_RESET di Vercel dengan kata apa saja yang baru
   const reset = process.env.OWNER_RESET;
@@ -74,6 +124,8 @@ function migrate(db) {
   }
 }
 
+const score = a => (a.total === undefined ? a.points : a.total);
+const earn = (a, n) => { a.points += n; a.total = score(a) + n; };
 const getName = n => String(n || '').trim();
 const find = (db, n) => { const k = getName(n).toLowerCase(); return Object.prototype.hasOwnProperty.call(db.accounts, k) ? db.accounts[k] : null; };
 const devHash = req => {
@@ -85,6 +137,7 @@ function auth(req, db) {
   const [k, t] = String(req.headers['x-session'] || '').split(':');
   const a = k && t && find(db, k);
   if (!a || !a.sess || a.sess !== sha(t) || a.dev !== devHash(req)) fail('Silakan login dulu.', 401);
+  if (a.sessAt && Date.now() - a.sessAt > 60 * 864e5) fail('Sesi habis, silakan login lagi.', 401);
   return [a.name.toLowerCase(), a];
 }
 function staff(req, db) {
@@ -98,16 +151,16 @@ function owner(req, db) {
 }
 function signIn(db, a, dev) {
   const token = rid();
-  a.dev = dev; a.sess = sha(token); delete a.req;
+  a.dev = dev; a.sess = sha(token); a.sessAt = Date.now(); delete a.req;
   db.dirty = true;
   return { session: a.name.toLowerCase() + ':' + token };
 }
 function board(db) {
-  const all = Object.values(db.accounts).filter(a => !a.owner).sort((x, y) => y.points - x.points || x.name.localeCompare(y.name));
+  const all = Object.values(db.accounts).filter(a => !a.owner).sort((x, y) => score(y) - score(x) || x.name.localeCompare(y.name));
   const picked = db.top.map(k => k && all.find(a => a.name.toLowerCase() === k));
   const rest = all.filter(a => !picked.includes(a));
   const ranked = [0, 1, 2].map(i => picked[i] || rest.shift()).filter(Boolean).concat(rest);
-  return ranked.map(a => ({ name: a.name, points: a.points }));
+  return ranked.map(a => ({ name: a.name, points: score(a) }));
 }
 const me = (db, k) => {
   const a = db.accounts[k];
@@ -122,6 +175,7 @@ const me = (db, k) => {
 function image(v, old, files) {
   if (!v) return old || '';
   if (v === old) return old;
+  if (typeof v !== 'string' || v.length > 2.4e6) fail('Gambar terlalu besar.');
   const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(v);
   if (!m) fail('Gambar tidak valid');
   const name = crypto.randomBytes(8).toString('hex') + '.' + m[1];
@@ -134,6 +188,24 @@ function newName(db, raw) {
   return name;
 }
 
+function makeCodes(db, body) {
+  const count = body.count || 1, max = body.max || 1, custom = norm(body.code);
+  if (!whole(count, 1, 20)) fail('Jumlah kode 1 sampai 20');
+  if (custom && count > 1) fail('Kode manual hanya untuk 1 kode. Kosongkan untuk banyak kode.');
+  if (custom && (custom.length < 8 || custom.length > 40)) fail('Kode harus 8 sampai 40 karakter');
+  if (!whole(body.points, 1, 1e7)) fail('Poin harus angka lebih dari 0');
+  if (!whole(max, 1, 1e5)) fail('Jumlah pemakai minimal 1');
+  const codes = [];
+  for (let i = 0; i < count; i++) {
+    const c = custom || 'SALDO-' + Array.from({ length: 10 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
+    if (db.codes.some(x => x.h === sha(c))) fail('Kode itu sudah pernah ada');
+    db.codes.push({ h: sha(c), points: body.points, max, used: [], label: c.slice(0, 3) + '****' + c.slice(-3) });
+    codes.push(c);
+  }
+  db.dirty = true;
+  return codes;
+}
+
 const api = {
   'POST /api/register'(req, body, files, db) {
     const name = newName(db, body.name), pw = String(body.password || '');
@@ -141,10 +213,10 @@ const api = {
     if (closedInfo(db)) fail('Website sedang ditutup sementara.', 503);
     let a = find(db, name);
     if (a && (a.pass || a.owner)) fail('Nama sudah dipakai. Tekan Login.');
-    if (!a) a = db.accounts[name.toLowerCase()] = { name, points: 0 };
+    if (!a) a = db.accounts[name.toLowerCase()] = { name, points: 0, total: 0 };
     // poin dari website versi lama di HP ini ikut dipindah
     const old = /^[a-f0-9]{32}$/.test(body.old || '') && db.users && db.users[sha(body.old)];
-    if (old) { a.points += old.points; delete db.users[sha(body.old)]; }
+    if (old) { earn(a, old.points); delete db.users[sha(body.old)]; }
     a.pass = hashPw(pw);
     return signIn(db, a, devHash(req));
   },
@@ -173,7 +245,7 @@ const api = {
     return {};
   },
   'GET /api/status'(req, body, files, db) {
-    return { closed: closedInfo(db), now: Date.now() };
+    return { closed: closedInfo(db), lock: lockInfo(db), now: Date.now() };
   },
   'POST /api/ask'(req, body, files, db) {
     const [k, a] = auth(req, db);
@@ -182,7 +254,8 @@ const api = {
     if (msg.length < 5) fail('Pertanyaan minimal 5 huruf.');
     if (db.questions.filter(q => q.user === k && q.day === today()).length >= ASK_LIMIT) fail('Batas ' + ASK_LIMIT + ' pertanyaan per hari sudah habis. Coba lagi besok.');
     const p = db.products.find(x => x.id === body.productId);
-    db.questions.push({ id: rid().slice(0, 10), user: k, name: a.name, day: today(), date: Date.now(), product: p ? p.name : '', text: msg, answer: '', by: '' });
+    let ans = ''; try { ans = autoAnswer(db, msg, body.productId); } catch (e) { ans = ''; }
+    db.questions.push({ id: rid().slice(0, 10), user: k, name: a.name, day: today(), date: Date.now(), product: p ? p.name : '', text: msg, answer: ans, by: ans ? 'CS Otomatis' : '', ansDate: ans ? Date.now() : 0 });
     if (db.questions.length > 1500) db.questions = db.questions.slice(-1500);
     db.dirty = true;
     return { me: me(db, k) };
@@ -200,6 +273,22 @@ const api = {
     db.dirty = true;
     return {};
   },
+  'POST /api/owner/lock'(req, body, files, db) {
+    owner(req, db);
+    const title = text(body.title, 60), msg = text(body.text, 600);
+    if (body.on && !title && !msg) fail('Isi judul atau pesan dulu.');
+    db.settings.lock = { on: !!body.on, id: rid().slice(0, 8), title, text: msg };
+    db.dirty = true;
+    return {};
+  },
+  'POST /api/owner/notice'(req, body, files, db) {
+    owner(req, db);
+    const title = text(body.title, 60), msg = text(body.text, 600);
+    if (body.on && !title && !msg) fail('Isi judul atau pesan dulu.');
+    db.settings.notice = { on: !!body.on, id: rid().slice(0, 8), title, text: msg };
+    db.dirty = true;
+    return {};
+  },
   'POST /api/owner/close'(req, body, files, db) {
     owner(req, db);
     const until = body.until || 0;
@@ -211,8 +300,8 @@ const api = {
   'GET /api/state'(req, body, files, db) {
     const [k, a] = auth(req, db);
     let bonus = 0;
-    if (a.bonus && a.lastBonus !== today()) { a.lastBonus = today(); a.points += bonus = BONUS; db.dirty = true; }
-    return { now: Date.now(), closed: closedInfo(db), team: Object.values(db.accounts).filter(x => x.cs).map(x => x.name), v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), bonus };
+    if (a.bonus && a.lastBonus !== today()) { a.lastBonus = today(); earn(a, bonus = BONUS); db.dirty = true; }
+    return { now: Date.now(), closed: closedInfo(db), lock: lockInfo(db), team: Object.values(db.accounts).filter(x => x.cs).map(x => x.name), v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), bonus };
   },
   'POST /api/redeem'(req, body, files, db) {
     const [k, a] = auth(req, db);
@@ -220,7 +309,7 @@ const api = {
     const code = db.codes.find(c => c.h === sha(norm(body.code)));
     if (!code) fail('Kode tidak valid', 400, 'r');
     if (code.used.includes(k) || code.used.length >= code.max) fail('Kode ini sudah terpakai');
-    a.points += code.points;
+    earn(a, code.points);
     code.used.push(k);
     db.dirty = true;
     return { added: code.points, me: me(db, k) };
@@ -261,21 +350,12 @@ const api = {
   },
   'POST /api/owner/code'(req, body, files, db) {
     owner(req, db);
-    const count = body.count || 1, custom = norm(body.code);
-    if (!whole(count, 1, 20)) fail('Jumlah kode 1 sampai 20');
-    if (custom && count > 1) fail('Kode manual hanya untuk 1 kode. Kosongkan untuk banyak kode.');
-    if (custom && (custom.length < 8 || custom.length > 40)) fail('Kode harus 8 sampai 40 karakter');
-    if (!whole(body.points, 1, 1e7)) fail('Poin harus angka lebih dari 0');
-    if (!whole(body.max, 1, 1e5)) fail('Jumlah pemakai minimal 1');
-    const codes = [];
-    for (let i = 0; i < count; i++) {
-      const c = custom || 'SALDO-' + Array.from({ length: 10 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
-      if (db.codes.some(x => x.h === sha(c))) fail('Kode itu sudah pernah ada');
-      db.codes.push({ h: sha(c), points: body.points, max: body.max, used: [], label: c.slice(0, 3) + '****' + c.slice(-3) });
-      codes.push(c);
-    }
-    db.dirty = true;
-    return { codes };
+    return { codes: makeCodes(db, body) };
+  },
+  'POST /api/bot/code'(req, body, files, db) {
+    const key = process.env.BOT_API_KEY || '', given = String(req.headers['x-api-key'] || '');
+    if (key.length < 20 || !crypto.timingSafeEqual(Buffer.from(sha(given)), Buffer.from(sha(key)))) fail('API key salah.', 403, 'b');
+    return { codes: makeCodes(db, body) };
   },
   'POST /api/owner/code-delete'(req, body, files, db) {
     owner(req, db);
@@ -304,6 +384,7 @@ const api = {
     const name = newName(db, body.name), nk = name.toLowerCase();
     if (!whole(body.points, 0, 1e9)) fail('Poin tidak valid');
     if (nk !== key && find(db, nk)) fail('Nama itu sudah dipakai');
+    if (body.points > a.points) a.total = score(a) + (body.points - a.points);
     a.name = name; a.points = body.points;
     if (body.cs !== undefined) a.cs = !!body.cs;
     if (body.release) { delete a.pass; delete a.dev; delete a.sess; delete a.req; }
@@ -349,6 +430,7 @@ const api = {
     if (wa.length < 9 || wa.length > 16) fail('Nomor WhatsApp tidak valid');
     if (!/^#[0-9a-f]{6}$/i.test(body.bgColor)) fail('Warna tidak valid');
     s.bgImage = body.removeImage ? '' : body.bgImage ? image(body.bgImage, s.bgImage, files) : s.bgImage;
+    s.heroImage = body.removeHero ? '' : body.heroImage ? image(body.heroImage, s.heroImage, files) : (s.heroImage || '');
     s.wa = wa; s.bgColor = body.bgColor;
     db.v++; db.dirty = true;
     return {};
@@ -358,8 +440,8 @@ const api = {
 async function run(req, body, route) {
   const fn = api[req.method + ' /api/' + route];
   if (!fn) fail('Tidak ditemukan', 404);
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const limits = { redeem: ['r', 8], login: ['l', 8], register: ['g', 6] }[route];
+  const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const limits = { redeem: ['r', 8], login: ['l', 8], register: ['g', 6], 'bot/code': ['b', 10] }[route];
   const key = limits && 'bxl:salah:' + limits[0] + ':' + ip;
   if (key && Number(await redis('GET', key)) >= limits[1]) fail('Terlalu banyak salah. Tunggu 1 menit.', 429);
   try {
@@ -383,17 +465,26 @@ async function run(req, body, route) {
 async function readBody(req) {
   let b = req.body;
   if (b === undefined) {
-    const chunks = []; for await (const c of req) chunks.push(c);
+    const chunks = []; let n = 0;
+    for await (const c of req) { n += c.length; if (n > 6e6) fail('Data terlalu besar.', 413); chunks.push(c); }
     b = Buffer.concat(chunks);
   }
   if (Buffer.isBuffer(b)) b = b.toString();
-  if (typeof b === 'string') b = b ? JSON.parse(b) : {};
-  return b || {};
+  if (typeof b === 'string') { try { b = b ? JSON.parse(b) : {}; } catch { fail('Data tidak valid.'); } }
+  return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
 }
 const TYPES = { html: 'text/html; charset=utf-8', png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 const STATIC = ['index.html', 'logo.png', 'confes.webp', 'jpm.webp', 'bxl.webp', 'chisa.webp'];
+const SECURE = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+};
 function send(res, status, type, body, cache) {
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': cache, ...SECURE });
   res.end(body);
 }
 
