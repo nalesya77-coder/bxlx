@@ -752,13 +752,14 @@ let lastBoard='';function renderBoard(){const sg=JSON.stringify(S.board)+all+S.m
   $('#more').hidden=b.length<=10;
 }
 function renderProfile(){
-  const m=S.me,t=tierOf(m.score),T=TIERS[t],N=TIERS[t+1],pos=S.board.findIndex(x=>x.name===m.name);
+  const m=S.me,t=tierOf((m.score??m.points)),T=TIERS[t],N=TIERS[t+1],pos=S.board.findIndex(x=>x.name===m.name);
   $('#pfav').innerHTML=avImg(m.avatar);
   $('#pfname').innerHTML=nm(m);
-  $('#pfchips').innerHTML=tierChip(m.score)+tchip(m)+(m.owner?'<span class="ttl own">Owner</span>':'');
-  const pct=N?Math.min(100,Math.round((m.score-T.min)/(N.min-T.min)*100)):100;
-  $('#pftier').innerHTML=`<div class="tl"><b style="color:${T.c}">${T.n}</b><span>${N?num(N.min-m.score)+' poin lagi ke '+N.n:'Pangkat tertinggi'}</span></div><div class="bar"><i style="width:${pct}%;background:${T.c}"></i></div>`;
-  $('#pfstat').innerHTML=`<div><b>${num(m.points)}</b><small>Poin kamu</small></div><div><b>${num(m.score)}</b><small>Total poin</small></div><div><b>${pos<0?'-':'#'+(pos+1)}</b><small>Peringkat</small></div>`;
+  $('#pfchips').innerHTML=tierChip((m.score??m.points))+tchip(m)+(m.owner?'<span class="ttl own">Owner</span>':'');
+  const pct=N?Math.min(100,Math.round(((m.score??m.points)-T.min)/(N.min-T.min)*100)):100;
+  $('#pftier').innerHTML=`<div class="tl"><b style="color:${T.c}">${T.n}</b><span>${N?num(N.min-(m.score??m.points))+' poin lagi ke '+N.n:'Pangkat tertinggi'}</span></div><div class="bar"><i style="width:${pct}%;background:${T.c}"></i></div>`;
+  if(m.avatar===undefined)$('#pftier').insertAdjacentHTML('beforeend','<p class="hint" style="color:#b42318;margin:8px 0 0">Server belum versi terbaru. Ganti file server.js di GitHub lalu Redeploy di Vercel.</p>');
+  $('#pfstat').innerHTML=`<div><b>${num(m.points)}</b><small>Poin kamu</small></div><div><b>${num((m.score??m.points))}</b><small>Total poin</small></div><div><b>${pos<0?'-':'#'+(pos+1)}</b><small>Peringkat</small></div>`;
 }
 function editProfile(){
   const m=S.me,now=Date.now(),W=7*864e5,nOk=!m.owner&&(!m.nameAt||now-m.nameAt>=W),aOk=m.owner||!m.avAt||now-m.avAt>=W;
