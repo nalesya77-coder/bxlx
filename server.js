@@ -41,7 +41,7 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (s, n) => String(s || '').trim().slice(0, n);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // tanggal WIB
 const BONUS = 200;
-const OWNER_HASH = 'aefa33f252075fe69b32265fade4686b:a9c836b64fe0efaf8d53e76660800ccdd648d354e7bcd67d222958ab60516520';
+const OWNER_HASH = 'c5278bbef13314fb29a00f08288332c0:66a1cefb488a7296bfab37a9b206e8491000d078c75237431a4dba69e525e9b9';
 const NAMES = 'AlyaMoon NaylaCute CitraGlow ZeeLuna PutriVibes NadiaStar AurelSky SalsaDream KeyshaX DindaBloom NazwaQueen ShaniaLove MelatiCloud VinaSweet AnindyaRose SyifaMoon CacaLuv LiviaStar TiaraGlow NabilaSky KaylaDream AishaVibes BellaSun NayraCute RaraMoon ZahraBloom MeyshaX LunaAngel DheaStar SellyGlow AmiraCloud NauraLove KeishaRose FiraDream AlyaVibes NisaMoon TasyaCute VanyaSky MilaBloom CelineStar RizkyX FarelMoon DimasSky RafiGlow ArkanVibes RizalStar FahriX DaffaCloud RevanDream AlvinZone RakaStorm BimaKnight ZidanMoon RendySky AditVibes FarhanX RianGlow IlhamStar GilangZone RaflyDream AldoCloud NaufalX KevinStorm BagasMoon DioKnight RanggaSky FikriGlow AryaVibes RizwanStar HafizZone DavinX RenoCloud AkbarDream YudaStorm RafaelMoon FathanSky RobbyGlow EvanStar DickyZone AmmarX AdrianX FarelZ RizkyNova DavinSky AlvaroX Rafzan DimasVex Aldrian FathanZ ReyhanX Zayden Arsenio RafkaMoon Naufan RanggaX KeanuSky Bastian Rizvan Elvano Fahreza Ravindra DaffaZ Alfaro ZidanX RendyNova Aksara Fikran RayyanX Erlangga VinoSky'.split(' ');
 const NAMES2 = 'Alesha Keynara Vellina Zhafira Nayomi Calista Elzara Meisya Arunika Ceylina Davina Azkira Felisha Keisya Alverina Syakila Narelle Zeline Aurelka Vania Clarissa Naylani Jeslyn Elvara Shanum Kirana Velicia Azalea Renata Queenza Meliora Alzena Cintara Naresha Veloura Kireina Adelia Zivana Lareina Aneska Yovita Kaluna Elnara Sereina Marcellia Zafrina Keysha Aluna Veyra Nasywa Clarine Elvina Jovanka Nindya Arlena Zerlina Maureen Felicia Kaylani Shavira Aurelia Luvina Anindita Keziah Yumna Lavanya Cessia Nauriel Alisha Zaylina Miranti Valeska Renesmee Kalista Syelina Elora Nayara Jovita Azzura Melinda Zafelia Kayrina Savina Lestari Arzella Nayela Vionna Seraphina Althea Zivella Keandra Mavira Liora Anzella Velina Syakira Evania Caleya Raline Azmira Ravel Zayden Alvaro Keanu Daryan Veyron Rafandra Elvano Zhafran Kenzie Arsenio Davrel Naufal Reyvanno Althaf Jovian Zayyan Kaizar Ravindra Elzian Farel Naren Vianzo Adriel Zavian Kalandra Rasyid Aksara Jefran Alfariz Kenzo Rayden Denzel Arvian Zevran Mahendra Rendra Azriel Gavriel Fathir Kaivan Zayriel Erlangga Revano Nazzar Althario Bimantara Reyhan Davian Arjuna Kairan Varel Zidan Rafka Elvano Yudhistira Faizal Jovarel Alzaki Raynald Daffa Zayrul Kavin Rasyan Nandito Arshaka Vino Zevano Fakhri Almer Rafzan Keivan Zulfikar Renzo Adhitya Jovan Arkan Farelino Gavino Naufan Zayrendra Kalvin Ravelio Elgan Farrel Azka Reynaldo Damar Alviano Zefanya Raka Kaysan Vardhan Jefri Arzaki Nizam Davero Rasyaka Elvanoir Zaykiel'.split(' ');
 const ASK_LIMIT = 5;
@@ -73,7 +73,7 @@ function autoAnswer(db, msg, selId) {
   if (has('fitur', 'fungsi', 'bisa apa', 'apa itu', 'apa aja', 'apa saja', 'spesifikasi', 'deskripsi', 'jelaskan', 'detail', 'jelasin')) return p ? p.name + ': ' + p.desc + '\nHarga: ' + prices(p) + ' (' + stockText(p) + ').' : 'Produk kami:\n' + prods.map(x => '• ' + x.name + ': ' + x.desc).join('\n');
   if (has('login', 'masuk', 'device', 'perangkat', 'hp lain', 'ganti hp', 'akun', 'password', 'lupa')) return 'Satu akun hanya bisa aktif di satu HP. Kalau login dari HP lain, akun lama akan menerima permintaan persetujuan; setujui dari HP utama. Kalau HP utama hilang atau lupa password, hubungi admin.' + contact;
   if (has('admin', 'kontak', 'hubungi', 'nomor', 'whatsapp', 'wa ')) return 'Admin bisa dihubungi lewat WhatsApp.' + contact;
-  if (has('garansi', 'refund', 'kembali', 'error', 'gagal', 'tidak masuk', 'masalah', 'rusak', 'bug')) return 'Maaf atas kendalanya. Kirim bukti dan ID pesananmu (ada di menu Pesanan) ke admin supaya dicek.' + contact;
+  if (has('garansi', 'refund', 'kembali', 'error', 'gagal', 'tidak masuk', 'masalah', 'rusak', 'bug')) return 'Maaf atas kendalanya. Kirim bukti dan ID pesananmu (ada di menu Profil) ke admin supaya dicek.' + contact;
   if (p) return p.name + ': ' + p.desc + '\nHarga: ' + prices(p) + ' (' + stockText(p) + ').' + '\n\nAda pertanyaan lain soal produk ini? Tulis saja.' + contact;
   if (has('halo', 'hai', 'hi ', 'hello', 'p ', 'permisi', 'assalamualaikum', 'selamat')) return 'Halo! Aku CS otomatis BXL Official. Tanyakan soal harga, stok, fitur, cara beli, atau cara tukar kode.\n\n' + all();
   return 'Aku CS otomatis BXL Official. Ini ringkasan produk kami:\n' + all() + '\n\nCoba tanya soal harga, stok, fitur, cara beli, atau tukar kode. Kalau butuh bantuan lain:' + (wa ? ' hubungi admin di wa.me/' + wa + '.' : ' hubungi admin.');
@@ -127,6 +127,25 @@ function migrate(db) {
 const score = a => (a.total === undefined ? a.points : a.total);
 const earn = (a, n) => { a.points += n; a.total = score(a) + n; };
 const getName = n => String(n || '').trim();
+const WEEK = 7 * 864e5;
+const FEM = new Set('adelia aisha alesha alisha althea aluna alverina alya alzena amira aneska anindita anindya anzella arlena arunika arzella aurel aurelia azalea azkira azmira azzura bella caca caleya calista celine cessia ceylina cintara citra clarine clarissa dhea dinda davina elnara elora elvara elvina elzara evania felicia felisha fira jeslyn jovanka jovita kalandra kalista kaluna kayla kaylani kayrina keandra keisha keisya keynara keysha keziah kirana kireina lareina lavanya lestari liora livia luna luvina marcellia maureen mavira meisya melati melinda meliora meysha mila miranti nabila nadia narelle naresha nasywa naura nayara nayela nayla naylani nayomi nayra nazwa nindya nisa putri queenza raline rara renata renesmee salsa savina selly seraphina sereina shania shanum shavira syakila syakira syelina syifa tasya tiara valeska vania vanya velicia velina vellina veloura veyra vina vionna yovita yumna zafelia zafrina zahra zaylina zee zefanya zeline zerlina zhafira zivana zivella siti dewi sari ayu rina rani wulan indah ratna putri fitri nur cantik'.split(' '));
+const genderOf = a => a.gender === 'f' || a.gender === 'm' ? a.gender : (FEM.has(((/^[A-Za-z][a-z]*/.exec(String(a.name)) || [''])[0]).toLowerCase()) ? 'f' : 'm');
+// foto profil: g0-g6 (cewek, 7) dan b0-b9 (cowok, 10). Cowok 20% dapat foto cewek.
+const avatarOf = a => {
+  if (typeof a.av === 'string' && (/^(g[0-6]|b[0-7]|b8)$/.test(a.av) || (a.owner && (a.av === 'o0' || /^(api\/img\?id=[a-f0-9]{16}\.(png|jpeg|webp)|data:image\/)/.test(a.av))))) return a.av;
+  if (a.owner) return 'o0';
+  const h = parseInt(sha('av:' + a.name.toLowerCase()).slice(0, 8), 16);
+  if (genderOf(a) === 'f' || Math.floor(h / 64) % 5 === 0) return 'g' + Math.floor(h / 8) % 7;
+  return 'b' + h % 9;
+};
+const badge = a => ({ av: avatarOf(a), title: a.title || '', verified: !!(a.verified || a.owner) });
+function rekey(db, a, key, nk) {
+  db.accounts[nk] = a; delete db.accounts[key];
+  db.orders.forEach(o => { if (o.user === key) o.user = nk; });
+  db.questions.forEach(q => { if (q.user === key) q.user = nk; });
+  db.codes.forEach(c => { c.used = c.used.map(u => u === key ? nk : u); });
+  db.top = db.top.map(t => t === key ? nk : t);
+}
 const find = (db, n) => { const k = getName(n).toLowerCase(); return Object.prototype.hasOwnProperty.call(db.accounts, k) ? db.accounts[k] : null; };
 const devHash = req => {
   const d = String(req.headers['x-device'] || '');
@@ -156,16 +175,16 @@ function signIn(db, a, dev) {
   return { session: a.name.toLowerCase() + ':' + token };
 }
 function board(db) {
-  const all = Object.values(db.accounts).filter(a => !a.owner).sort((x, y) => score(y) - score(x) || x.name.localeCompare(y.name));
+  const all = Object.values(db.accounts).filter(a => !a.owner && score(a) >= 100).sort((x, y) => score(y) - score(x) || x.name.localeCompare(y.name));
   const picked = db.top.map(k => k && all.find(a => a.name.toLowerCase() === k));
   const rest = all.filter(a => !picked.includes(a));
   const ranked = [0, 1, 2].map(i => picked[i] || rest.shift()).filter(Boolean).concat(rest);
-  return ranked.map(a => ({ name: a.name, points: score(a) }));
+  return ranked.map(a => Object.assign({ name: a.name, points: score(a) }, badge(a)));
 }
 const me = (db, k) => {
   const a = db.accounts[k];
   return {
-    name: a.name, owner: !!a.owner, cs: !!a.cs, points: a.points,
+    name: a.name, owner: !!a.owner, cs: !!a.cs, points: a.points, score: score(a), gender: genderOf(a), nameAt: a.nameAt || 0, avAt: a.avAt || 0, avatar: avatarOf(a), title: a.title || '', verified: !!(a.verified || a.owner),
     ask: { used: db.questions.filter(q => q.user === k && q.day === today()).length, limit: ASK_LIMIT },
     questions: db.questions.filter(q => q.user === k).slice(-20).reverse().map(q => ({ id: q.id, date: q.date, product: q.product, text: q.text, answer: q.answer, by: q.by })),
     orders: db.orders.filter(o => o.user === k).slice(-30).reverse().map(({ user, req, ...o }) => o),
@@ -217,6 +236,8 @@ const api = {
     // poin dari website versi lama di HP ini ikut dipindah
     const old = /^[a-f0-9]{32}$/.test(body.old || '') && db.users && db.users[sha(body.old)];
     if (old) { earn(a, old.points); delete db.users[sha(body.old)]; }
+    if (body.gender === 'f' || body.gender === 'm') a.gender = body.gender;
+    a.av = avatarOf(a);
     a.pass = hashPw(pw);
     return signIn(db, a, devHash(req));
   },
@@ -272,6 +293,40 @@ const api = {
     q.answer = msg; q.by = a.name; q.ansDate = Date.now();
     db.dirty = true;
     return {};
+  },
+  'POST /api/profile'(req, body, files, db) {
+    const [k, a] = auth(req, db);
+    blocked(db, a);
+    const now = Date.now(), left = t => { const ms = WEEK - (now - t), d = Math.ceil(ms / 864e5); return ms >= 864e5 ? d + ' hari' : Math.max(1, Math.ceil(ms / 36e5)) + ' jam'; };
+    let av = null, name = null, nk = k;
+    if (body.avatarImg) {
+      if (!a.owner) fail('Foto dari galeri khusus owner.', 403);
+      av = image(body.avatarImg, '', files);
+    } else if (body.avatar && String(body.avatar) !== avatarOf(a)) {
+      av = String(body.avatar);
+      if (!(/^(g[0-6]|b[0-8])$/.test(av) || (a.owner && av === 'o0'))) fail('Foto tidak tersedia.');
+      if (!a.owner && a.avAt && now - a.avAt < WEEK) fail('Foto profil bisa diganti lagi dalam ' + left(a.avAt) + '.');
+    }
+    if (body.name !== undefined && getName(body.name) !== a.name) {
+      if (a.owner) fail('Nama owner tidak bisa diganti.');
+      name = newName(db, body.name); nk = name.toLowerCase();
+      if (a.nameAt && now - a.nameAt < WEEK) fail('Nama bisa diganti lagi dalam ' + left(a.nameAt) + '.');
+      if (nk !== k && find(db, nk)) fail('Nama itu sudah dipakai.');
+    }
+    if (av) { a.av = av; a.avAt = now; }
+    if (name) { if (nk !== k) rekey(db, a, k, nk); a.name = name; a.nameAt = now; }
+    db.dirty = true;
+    return { key: nk };
+  },
+  'POST /api/owner/bonus'(req, body, files, db) {
+    owner(req, db);
+    if (!whole(body.amount, 1, 1e6)) fail('Jumlah poin harus 1 sampai 1.000.000.');
+    const names = Array.isArray(body.names) ? body.names.slice(0, 1000) : [];
+    const list = [...new Set(names.map(n => getName(n).toLowerCase()))].map(n => find(db, n)).filter(a => a && !a.owner);
+    if (!list.length) fail('Pilih minimal 1 nama.');
+    for (const a of list) earn(a, body.amount);
+    db.dirty = true;
+    return { count: list.length };
   },
   'POST /api/owner/lock'(req, body, files, db) {
     owner(req, db);
@@ -345,7 +400,7 @@ const api = {
       seedLeft: db.codes.filter(c => c.seed && !c.used.length).length,
       orders: db.orders.slice(-50).reverse().map(({ user, req, ...o }) => o),
       top: db.top,
-      users: Object.entries(db.accounts).filter(([, a]) => !a.owner).map(([key, a]) => ({ key, cs: !!a.cs, name: a.name, points: a.points, registered: !!a.pass, bonus: !!a.bonus })).sort((x, y) => x.name.localeCompare(y.name))
+      users: Object.entries(db.accounts).filter(([, a]) => !a.owner).map(([key, a]) => ({ key, cs: !!a.cs, name: a.name, points: a.points, registered: !!a.pass, bonus: !!a.bonus, title: a.title || '', verified: !!a.verified, score: score(a), av: avatarOf(a) })).sort((x, y) => x.name.localeCompare(y.name))
     };
   },
   'POST /api/owner/code'(req, body, files, db) {
@@ -387,6 +442,8 @@ const api = {
     if (body.points > a.points) a.total = score(a) + (body.points - a.points);
     a.name = name; a.points = body.points;
     if (body.cs !== undefined) a.cs = !!body.cs;
+    if (body.title !== undefined) a.title = text(body.title, 20);
+    if (body.verified !== undefined) a.verified = !!body.verified;
     if (body.release) { delete a.pass; delete a.dev; delete a.sess; delete a.req; }
     if (nk !== key) {
       db.accounts[nk] = a; delete db.accounts[key]; delete a.sess;
