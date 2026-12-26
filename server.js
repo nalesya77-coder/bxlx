@@ -16,7 +16,8 @@ async function redis(...cmd) {
 }
 let cache = null;
 async function load() {
-  let rev = (await redis('GET', 'bxl:rev')) || '0';
+  let [rev0, seen] = await redis('MGET', 'bxl:rev', 'bxl:owner:seen');
+  let rev = rev0 || '0';
   if (!cache || cache.rev !== rev) {
     let [raw, r] = await redis('MGET', 'bxl:db', 'bxl:rev');
     if (!raw) {
@@ -27,6 +28,7 @@ async function load() {
     cache = { raw, rev: r || '0' };
   }
   const db = JSON.parse(cache.raw);
+  db.ownerSeen = Number(seen) || 0;
   migrate(db);
   return { db, rev: cache.rev };
 }
@@ -41,7 +43,8 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (s, n) => String(s || '').trim().slice(0, n);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // tanggal WIB
 const BONUS = 200;
-const OWNER_HASH = 'c5278bbef13314fb29a00f08288332c0:66a1cefb488a7296bfab37a9b206e8491000d078c75237431a4dba69e525e9b9';
+const OWNER_HASH = '50489fe3ef364e5e9716a641d967743a:1f9baf828a4ea3bd131fe8c4a439391b20e90a8c6bf339d4889cee940a655c46';
+const CO_HASH = '4674030be33cf678a21e659c0990dc68:86d4797c15db14bd714b0a5dbdf2a2c9f4255e72ecfa46c3e32745c2cd501fcf';
 const NAMES = 'AlyaMoon NaylaCute CitraGlow ZeeLuna PutriVibes NadiaStar AurelSky SalsaDream KeyshaX DindaBloom NazwaQueen ShaniaLove MelatiCloud VinaSweet AnindyaRose SyifaMoon CacaLuv LiviaStar TiaraGlow NabilaSky KaylaDream AishaVibes BellaSun NayraCute RaraMoon ZahraBloom MeyshaX LunaAngel DheaStar SellyGlow AmiraCloud NauraLove KeishaRose FiraDream AlyaVibes NisaMoon TasyaCute VanyaSky MilaBloom CelineStar RizkyX FarelMoon DimasSky RafiGlow ArkanVibes RizalStar FahriX DaffaCloud RevanDream AlvinZone RakaStorm BimaKnight ZidanMoon RendySky AditVibes FarhanX RianGlow IlhamStar GilangZone RaflyDream AldoCloud NaufalX KevinStorm BagasMoon DioKnight RanggaSky FikriGlow AryaVibes RizwanStar HafizZone DavinX RenoCloud AkbarDream YudaStorm RafaelMoon FathanSky RobbyGlow EvanStar DickyZone AmmarX AdrianX FarelZ RizkyNova DavinSky AlvaroX Rafzan DimasVex Aldrian FathanZ ReyhanX Zayden Arsenio RafkaMoon Naufan RanggaX KeanuSky Bastian Rizvan Elvano Fahreza Ravindra DaffaZ Alfaro ZidanX RendyNova Aksara Fikran RayyanX Erlangga VinoSky'.split(' ');
 const NAMES2 = 'Alesha Keynara Vellina Zhafira Nayomi Calista Elzara Meisya Arunika Ceylina Davina Azkira Felisha Keisya Alverina Syakila Narelle Zeline Aurelka Vania Clarissa Naylani Jeslyn Elvara Shanum Kirana Velicia Azalea Renata Queenza Meliora Alzena Cintara Naresha Veloura Kireina Adelia Zivana Lareina Aneska Yovita Kaluna Elnara Sereina Marcellia Zafrina Keysha Aluna Veyra Nasywa Clarine Elvina Jovanka Nindya Arlena Zerlina Maureen Felicia Kaylani Shavira Aurelia Luvina Anindita Keziah Yumna Lavanya Cessia Nauriel Alisha Zaylina Miranti Valeska Renesmee Kalista Syelina Elora Nayara Jovita Azzura Melinda Zafelia Kayrina Savina Lestari Arzella Nayela Vionna Seraphina Althea Zivella Keandra Mavira Liora Anzella Velina Syakira Evania Caleya Raline Azmira Ravel Zayden Alvaro Keanu Daryan Veyron Rafandra Elvano Zhafran Kenzie Arsenio Davrel Naufal Reyvanno Althaf Jovian Zayyan Kaizar Ravindra Elzian Farel Naren Vianzo Adriel Zavian Kalandra Rasyid Aksara Jefran Alfariz Kenzo Rayden Denzel Arvian Zevran Mahendra Rendra Azriel Gavriel Fathir Kaivan Zayriel Erlangga Revano Nazzar Althario Bimantara Reyhan Davian Arjuna Kairan Varel Zidan Rafka Elvano Yudhistira Faizal Jovarel Alzaki Raynald Daffa Zayrul Kavin Rasyan Nandito Arshaka Vino Zevano Fakhri Almer Rafzan Keivan Zulfikar Renzo Adhitya Jovan Arkan Farelino Gavino Naufan Zayrendra Kalvin Ravelio Elgan Farrel Azka Reynaldo Damar Alviano Zefanya Raka Kaysan Vardhan Jefri Arzaki Nizam Davero Rasyaka Elvanoir Zaykiel'.split(' ');
 const ASK_LIMIT = 5;
@@ -108,17 +111,29 @@ function migrate(db) {
     }
     db.names2 = true; db.dirty = true;
   }
+  if (!db.chats) { db.chats = {}; db.msgSeq = 0; db.dirty = true; }
+  if (!db.pdata) { db.pdata = {}; db.dirty = true; }
+  if (!db.notif) { db.notif = []; db.nseq = 0; db.dirty = true; }
+  // akun Co-Owner (Aurelia): fitur sama seperti owner
+  if (!db.coDone) {
+    const a = db.accounts.aurelia || (db.accounts.aurelia = { name: 'Aurelia', points: 0 });
+    Object.assign(a, { name: 'Aurelia', owner: true, co: true, gender: 'f', pass: CO_HASH });
+    delete a.sess; delete a.dev; delete a.req;
+    db.coDone = true; db.dirty = true;
+  }
+  // obrolan lebih dari 30 hari dibersihkan
+  for (const [k, c] of Object.entries(db.chats)) if (!db.accounts[k] || Date.now() - (c.last || 0) > 30 * 864e5) { delete db.chats[k]; db.dirty = true; }
   // ganti password owner: isi OWNER_PASSWORD (minimal 12 karakter) di Vercel lalu redeploy
   const np = process.env.OWNER_PASSWORD;
   if (np && np.length >= 12 && np.length <= 72 && db.ownerPassMark !== sha('m:' + np)) {
-    const o = Object.values(db.accounts).find(a => a.owner);
+    const o = Object.values(db.accounts).find(a => a.owner && !a.co);
     o.pass = hashPw(np); delete o.sess; delete o.dev; delete o.req;
     db.ownerPassMark = sha('m:' + np); db.dirty = true;
   }
   // lupa/ganti HP owner: isi OWNER_RESET di Vercel dengan kata apa saja yang baru
   const reset = process.env.OWNER_RESET;
   if (reset && db.ownerReset !== reset) {
-    const o = Object.values(db.accounts).find(a => a.owner);
+    const o = Object.values(db.accounts).find(a => a.owner && !a.co);
     delete o.dev; delete o.sess; delete o.req;
     db.ownerReset = reset; db.dirty = true;
   }
@@ -133,10 +148,44 @@ const genderOf = a => a.gender === 'f' || a.gender === 'm' ? a.gender : (FEM.has
 // foto profil: g0-g6 (cewek, 7) dan b0-b9 (cowok, 10). Cowok 20% dapat foto cewek.
 const avatarOf = a => {
   if (typeof a.av === 'string' && (/^(g[0-6]|b[0-7]|b8)$/.test(a.av) || (a.owner && (a.av === 'o0' || /^(api\/img\?id=[a-f0-9]{16}\.(png|jpeg|webp)|data:image\/)/.test(a.av))))) return a.av;
-  if (a.owner) return 'o0';
+  if (a.owner && !a.co) return 'o0';
   const h = parseInt(sha('av:' + a.name.toLowerCase()).slice(0, 8), 16);
   if (genderOf(a) === 'f' || Math.floor(h / 64) % 5 === 0) return 'g' + Math.floor(h / 8) % 7;
   return 'b' + h % 9;
+};
+const ownerOn = db => Date.now() - (db.ownerSeen || 0) < 45000;
+const touch = db => { db.ownerSeen = Date.now(); db.touchOwner = true; };
+const OFFMSG = 'Owner sedang OFF, harap tunggu balasan secepatnya.';
+const pubMsg = m => ({ id: m.id, f: m.f, t: m.t || '', img: m.img || '', at: m.at, auto: !!m.auto, order: m.order || null, ch: m.ch === 'b' ? 'b' : 'o' });
+function pushMsg(db, k, m) {
+  const c = db.chats[k] || (db.chats[k] = { msgs: [], last: 0 });
+  m.id = ++db.msgSeq; m.at = Date.now();
+  c.msgs.push(m);
+  if (c.msgs.length > 120) c.msgs.splice(0, c.msgs.length - 120);
+  c.last = m.at; db.dirty = true;
+}
+function autoOff(db, k) {
+  if (ownerOn(db)) return;
+  const prev = [...db.chats[k].msgs].reverse().find(x => x.auto && x.ch !== 'b');
+  if (!prev || Date.now() - prev.at > 10 * 60e3) pushMsg(db, k, { f: 'o', t: OFFMSG, auto: true });
+}
+const BOTMSG = 'Halo! Pesanmu sudah diteruskan ke owner. Mohon tunggu balasannya ya.';
+function autoBot(db, k) {
+  const prev = [...db.chats[k].msgs].reverse().find(x => x.auto && x.ch === 'b');
+  if (!prev || Date.now() - prev.at > 10 * 60e3) pushMsg(db, k, { f: 'o', ch: 'b', t: BOTMSG, auto: true, by: 'BXL Bot' });
+}
+function notify(db, name, t) {
+  db.notif.push({ id: ++db.nseq, at: Date.now(), text: t });
+  if (db.notif.length > 50) db.notif.splice(0, db.notif.length - 50);
+  db.dirty = true;
+}
+const waiting = c => { for (let i = c.msgs.length - 1; i >= 0; i--) { const m = c.msgs[i]; if (m.auto) continue; return m.f === 'u' ? 1 : 0; } return 0; };
+const waitN = c => { let n = 0; for (let i = c.msgs.length - 1; i >= 0; i--) { const m = c.msgs[i]; if (m.auto) continue; if (m.f !== 'u') break; n++; } return n; };
+const chatInfo = (db, k, a) => {
+  if (a.owner) return { wait: Object.values(db.chats).filter(c => c.msgs.length && waiting(c)).length };
+  const c = db.chats[k], f = ch => { const m = c && [...c.msgs].reverse().find(x => x.f === 'o' && (x.ch === 'b' ? 'b' : 'o') === ch); return m ? m.id : 0; };
+  const lo = f('o'), lb = f('b');
+  return { last: Math.max(lo, lb), lo, lb };
 };
 const badge = a => ({ av: avatarOf(a), title: a.title || '', verified: !!(a.verified || a.owner) });
 function rekey(db, a, key, nk) {
@@ -184,7 +233,7 @@ function board(db) {
 const me = (db, k) => {
   const a = db.accounts[k];
   return {
-    name: a.name, owner: !!a.owner, cs: !!a.cs, points: a.points, score: score(a), gender: genderOf(a), nameAt: a.nameAt || 0, avAt: a.avAt || 0, avatar: avatarOf(a), title: a.title || '', verified: !!(a.verified || a.owner),
+    name: a.name, owner: !!a.owner, co: !!a.co, frame: a.owner ? (a.frame || '') : '', chat: chatInfo(db, k, a), cs: !!a.cs, points: a.points, score: score(a), gender: genderOf(a), nameAt: a.nameAt || 0, avAt: a.avAt || 0, avatar: avatarOf(a), title: a.title || '', verified: !!(a.verified || a.owner),
     ask: { used: db.questions.filter(q => q.user === k && q.day === today()).length, limit: ASK_LIMIT },
     questions: db.questions.filter(q => q.user === k).slice(-20).reverse().map(q => ({ id: q.id, date: q.date, product: q.product, text: q.text, answer: q.answer, by: q.by })),
     orders: db.orders.filter(o => o.user === k).slice(-30).reverse().map(({ user, req, ...o }) => o),
@@ -298,7 +347,12 @@ const api = {
     const [k, a] = auth(req, db);
     blocked(db, a);
     const now = Date.now(), left = t => { const ms = WEEK - (now - t), d = Math.ceil(ms / 864e5); return ms >= 864e5 ? d + ' hari' : Math.max(1, Math.ceil(ms / 36e5)) + ' jam'; };
-    let av = null, name = null, nk = k;
+    let av = null, name = null, nk = k, frame = null;
+    if (body.frame !== undefined) {
+      if (!a.owner) fail('Bingkai khusus owner.', 403);
+      frame = String(body.frame);
+      if (frame && !/^f[1-3]$/.test(frame)) fail('Bingkai tidak tersedia.');
+    }
     if (body.avatarImg) {
       if (!a.owner) fail('Foto dari galeri khusus owner.', 403);
       av = image(body.avatarImg, '', files);
@@ -313,6 +367,7 @@ const api = {
       if (a.nameAt && now - a.nameAt < WEEK) fail('Nama bisa diganti lagi dalam ' + left(a.nameAt) + '.');
       if (nk !== k && find(db, nk)) fail('Nama itu sudah dipakai.');
     }
+    if (frame !== null) a.frame = frame;
     if (av) { a.av = av; a.avAt = now; }
     if (name) { if (nk !== k) rekey(db, a, k, nk); a.name = name; a.nameAt = now; }
     db.dirty = true;
@@ -322,11 +377,107 @@ const api = {
     owner(req, db);
     if (!whole(body.amount, 1, 1e6)) fail('Jumlah poin harus 1 sampai 1.000.000.');
     const names = Array.isArray(body.names) ? body.names.slice(0, 1000) : [];
-    const list = [...new Set(names.map(n => getName(n).toLowerCase()))].map(n => find(db, n)).filter(a => a && !a.owner);
-    if (!list.length) fail('Pilih minimal 1 nama.');
+    const asked = [...new Set(names.map(n => getName(n).toLowerCase()))].map(n => find(db, n)).filter(a => a && !a.owner);
+    if (!asked.length) fail('Pilih minimal 1 nama.');
+    const list = asked.filter(a => score(a) >= 100);
+    if (!list.length) fail('Pengguna di bawah 100 poin tidak mendapat poin.');
     for (const a of list) earn(a, body.amount);
     db.dirty = true;
-    return { count: list.length };
+    return { count: list.length, skipped: asked.length - list.length };
+  },
+  'GET /api/chat'(req, body, files, db) {
+    const [k, a] = auth(req, db);
+    blocked(db, a);
+    if (a.owner) {
+      touch(db);
+      const list = Object.entries(db.chats).filter(([key, c]) => c.msgs.length && db.accounts[key]).map(([key, c]) => {
+        const m = c.msgs[c.msgs.length - 1]; const wait = waitN(c);
+        return { key, name: db.accounts[key].name, av: avatarOf(db.accounts[key]), last: m.t || (m.img ? 'Foto' : ''), from: m.f, at: c.last, wait };
+      }).sort((x, y) => y.at - x.at);
+      return { owner: true, list, ownerOn: true };
+    }
+    const c = db.chats[k];
+    const o = Object.values(db.accounts).find(x => x.owner && !x.co);
+    return { msgs: c ? c.msgs.map(pubMsg) : [], ownerOn: ownerOn(db), host: o ? { name: o.name, av: avatarOf(o), frame: o.frame || '' } : null };
+  },
+  'POST /api/chat/thread'(req, body, files, db) {
+    const [, a] = auth(req, db);
+    if (!a.owner) fail('Khusus owner.', 403);
+    touch(db);
+    const key = String(body.key || ''), t = db.accounts[key], c = db.chats[key];
+    if (!t || t.owner) fail('Percakapan tidak ditemukan.');
+    return { name: t.name, av: avatarOf(t), msgs: c ? c.msgs.map(pubMsg) : [], ownerOn: true };
+  },
+  'POST /api/chat/ping'(req, body, files, db) {
+    const [, a] = auth(req, db);
+    if (a.owner) touch(db);
+    return { ownerOn: ownerOn(db) };
+  },
+  'POST /api/chat/send'(req, body, files, db) {
+    const [k, a] = auth(req, db);
+    blocked(db, a);
+    const msg = text(body.text, 500), img = body.img ? image(body.img, '', files) : '';
+    if (!msg && !img) fail('Pesan kosong.');
+    if (a.owner) {
+      const key = String(body.key || ''), t = db.accounts[key];
+      if (!t || t.owner) fail('Percakapan tidak ditemukan.');
+      touch(db);
+      const ch = body.ch === 'b' ? 'b' : 'o';
+      pushMsg(db, key, { f: 'o', ch, t: msg, img, by: ch === 'b' ? 'BXL Bot' : a.name });
+      return { msgs: db.chats[key].msgs.map(pubMsg), ownerOn: true };
+    }
+    const c = db.chats[k];
+    if (c && c.msgs.filter(m => m.f === 'u' && Date.now() - m.at < 60e3).length >= 12) fail('Terlalu cepat, tunggu sebentar.', 429);
+    const ch = body.ch === 'b' ? 'b' : 'o';
+    pushMsg(db, k, { f: 'u', ch, t: msg, img });
+    notify(db, a.name, 'Chat baru dari ' + a.name + (ch === 'b' ? ' (ke BOT)' : '') + ': ' + (msg || 'Foto') .slice(0, 80) + '. Buka bxl.web.id');
+    if (ch === 'b') autoBot(db, k); else autoOff(db, k);
+    return { msgs: db.chats[k].msgs.map(pubMsg), ownerOn: ownerOn(db) };
+  },
+  'GET /api/owner/pdata'(req, body, files, db) {
+    owner(req, db);
+    return { items: db.products.map(p => ({ id: p.id, name: p.name, text: (db.pdata[p.id] || {}).text || '' })) };
+  },
+  'POST /api/owner/pdata'(req, body, files, db) {
+    owner(req, db);
+    const id = String(body.id || ''), p = db.products.find(x => x.id === id);
+    if (!p) fail('Produk tidak ditemukan.');
+    const t = String(body.text || '').trim().slice(0, 3000);
+    if (t) db.pdata[id] = { text: t, at: Date.now() }; else delete db.pdata[id];
+    db.dirty = true;
+    return { ok: true };
+  },
+  'POST /api/owner/chatbg'(req, body, files, db) {
+    owner(req, db);
+    const s = db.settings, old = s.chatBg || { theme: 'doodle', img: '' };
+    const T = ['doodle', 'hijau', 'biru', 'gelap', 'natal', 'aurora', 'polos'];
+    if (body.removeImage) { s.chatBg = { theme: T.includes(body.theme) ? body.theme : 'doodle', img: '' }; }
+    else if (body.img) s.chatBg = { theme: old.theme, img: image(body.img, old.img, files) };
+    else s.chatBg = { theme: T.includes(body.theme) ? body.theme : old.theme, img: old.img };
+    db.v++; db.dirty = true;
+    return { chatBg: s.chatBg };
+  },
+  'POST /api/bot/notifs'(req, body, files, db) {
+    const key = process.env.BOT_API_KEY || '', given = String(req.headers['x-api-key'] || '');
+    if (key.length < 20 || !crypto.timingSafeEqual(Buffer.from(sha(given)), Buffer.from(sha(key)))) fail('API key salah.', 403, 'b');
+    const ack = +body.ack || 0;
+    if (ack) { db.notif = db.notif.filter(n => n.id > ack); db.dirty = true; }
+    return { owner: db.settings.wa, items: db.notif.slice(0, 20) };
+  },
+  'POST /api/owner/delete-user'(req, body, files, db) {
+    owner(req, db);
+    const key = String(body.key || ''), t = find(db, key);
+    if (!t || t.owner) fail('Pengguna tidak ditemukan');
+    delete db.accounts[key]; delete db.chats[key];
+    db.top = db.top.map(x => x === key ? '' : x);
+    db.dirty = true;
+    return {};
+  },
+  'POST /api/owner/xmas'(req, body, files, db) {
+    owner(req, db);
+    db.settings.xmas = !!body.on;
+    db.v++; db.dirty = true;
+    return {};
   },
   'POST /api/owner/lock'(req, body, files, db) {
     owner(req, db);
@@ -390,8 +541,16 @@ const api = {
     const order = { id: 'BXL-' + crypto.randomBytes(4).toString('hex').toUpperCase(), user: k, req: reqId,
       buyer: a.name, name: p.name + (p.variants.length > 1 ? ' (' + v.name + ')' : ''), price, date: Date.now() };
     db.orders.push(order);
+    pushMsg(db, k, { f: 'u', t: 'Halo, saya membeli ' + order.name + ' seharga ' + price + ' poin.', order: { id: order.id, name: order.name, price } });
+    notify(db, a.name, 'Pesanan baru: ' + a.name + ' membeli ' + order.name + ' (' + price + ' poin). Buka bxl.web.id');
+    const pd = db.pdata[p.id], delivered = !!(pd && pd.text);
+    if (delivered) pushMsg(db, k, { f: 'o', ch: 'b', by: 'BXL Bot', t: 'Terima kasih sudah membeli ' + order.name + '!\n\nBerikut data produkmu:\n' + pd.text });
+    else {
+      pushMsg(db, k, { f: 'o', t: 'Data produk belum diatur otomatis. Owner akan mengirimkannya lewat chat ini.', auto: true });
+      autoOff(db, k);
+    }
     db.dirty = true;
-    return { order: order.id, me: me(db, k), wa: db.settings.wa };
+    return { delivered, order: order.id, me: me(db, k), wa: db.settings.wa };
   },
   'GET /api/owner/data'(req, body, files, db) {
     owner(req, db);
@@ -498,13 +657,14 @@ async function run(req, body, route) {
   const fn = api[req.method + ' /api/' + route];
   if (!fn) fail('Tidak ditemukan', 404);
   const ip = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const limits = { redeem: ['r', 8], login: ['l', 8], register: ['g', 6], 'bot/code': ['b', 10] }[route];
+  const limits = { redeem: ['r', 8], login: ['l', 8], register: ['g', 6], 'bot/code': ['b', 10], 'bot/notifs': ['n', 40] }[route];
   const key = limits && 'bxl:salah:' + limits[0] + ':' + ip;
   if (key && Number(await redis('GET', key)) >= limits[1]) fail('Terlalu banyak salah. Tunggu 1 menit.', 429);
   try {
     for (let i = 0; i < 12; i++) {
       const { db, rev } = await load(), files = [];
       const out = fn(req, body, files, db);
+      if (db.touchOwner) { delete db.touchOwner; await redis('SET', 'bxl:owner:seen', String(Date.now()), 'EX', 90); }
       if (route === 'register') await redis('INCR', key), await redis('EXPIRE', key, 600);
       if (!db.dirty) return out;
       delete db.dirty;
@@ -531,7 +691,7 @@ async function readBody(req) {
   return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
 }
 const TYPES = { html: 'text/html; charset=utf-8', png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
-const STATIC = ['index.html', 'logo.png', 'confes.webp', 'jpm.webp', 'bxl.webp', 'chisa.webp'];
+const STATIC = ['index.html', 'logo.png', 'confes.webp', 'jpm.webp', 'bxl.webp', 'chisa.webp', 'og.png'];
 const SECURE = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
