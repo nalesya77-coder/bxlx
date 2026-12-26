@@ -43,8 +43,8 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (s, n) => String(s || '').trim().slice(0, n);
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // tanggal WIB
 const BONUS = 200;
-const OWNER_HASH = '50489fe3ef364e5e9716a641d967743a:1f9baf828a4ea3bd131fe8c4a439391b20e90a8c6bf339d4889cee940a655c46';
-const CO_HASH = '4674030be33cf678a21e659c0990dc68:86d4797c15db14bd714b0a5dbdf2a2c9f4255e72ecfa46c3e32745c2cd501fcf';
+const OWNER_HASH = '0e3271341d6af20f0cb5cacb8b9c9eb5:89dab1502fa95bb007d7a14245d501cd41b24e4d0b249cdcb9a5e068434780fc';
+const CO_HASH = '3b63d935d648941b7d34cf21e6540bb1:6c049b3bf68bfec85b9e66116f6c86afd28c5334fb6f0d9bc98cacd5b97dadb4';
 const NAMES = 'AlyaMoon NaylaCute CitraGlow ZeeLuna PutriVibes NadiaStar AurelSky SalsaDream KeyshaX DindaBloom NazwaQueen ShaniaLove MelatiCloud VinaSweet AnindyaRose SyifaMoon CacaLuv LiviaStar TiaraGlow NabilaSky KaylaDream AishaVibes BellaSun NayraCute RaraMoon ZahraBloom MeyshaX LunaAngel DheaStar SellyGlow AmiraCloud NauraLove KeishaRose FiraDream AlyaVibes NisaMoon TasyaCute VanyaSky MilaBloom CelineStar RizkyX FarelMoon DimasSky RafiGlow ArkanVibes RizalStar FahriX DaffaCloud RevanDream AlvinZone RakaStorm BimaKnight ZidanMoon RendySky AditVibes FarhanX RianGlow IlhamStar GilangZone RaflyDream AldoCloud NaufalX KevinStorm BagasMoon DioKnight RanggaSky FikriGlow AryaVibes RizwanStar HafizZone DavinX RenoCloud AkbarDream YudaStorm RafaelMoon FathanSky RobbyGlow EvanStar DickyZone AmmarX AdrianX FarelZ RizkyNova DavinSky AlvaroX Rafzan DimasVex Aldrian FathanZ ReyhanX Zayden Arsenio RafkaMoon Naufan RanggaX KeanuSky Bastian Rizvan Elvano Fahreza Ravindra DaffaZ Alfaro ZidanX RendyNova Aksara Fikran RayyanX Erlangga VinoSky'.split(' ');
 const NAMES2 = 'Alesha Keynara Vellina Zhafira Nayomi Calista Elzara Meisya Arunika Ceylina Davina Azkira Felisha Keisya Alverina Syakila Narelle Zeline Aurelka Vania Clarissa Naylani Jeslyn Elvara Shanum Kirana Velicia Azalea Renata Queenza Meliora Alzena Cintara Naresha Veloura Kireina Adelia Zivana Lareina Aneska Yovita Kaluna Elnara Sereina Marcellia Zafrina Keysha Aluna Veyra Nasywa Clarine Elvina Jovanka Nindya Arlena Zerlina Maureen Felicia Kaylani Shavira Aurelia Luvina Anindita Keziah Yumna Lavanya Cessia Nauriel Alisha Zaylina Miranti Valeska Renesmee Kalista Syelina Elora Nayara Jovita Azzura Melinda Zafelia Kayrina Savina Lestari Arzella Nayela Vionna Seraphina Althea Zivella Keandra Mavira Liora Anzella Velina Syakira Evania Caleya Raline Azmira Ravel Zayden Alvaro Keanu Daryan Veyron Rafandra Elvano Zhafran Kenzie Arsenio Davrel Naufal Reyvanno Althaf Jovian Zayyan Kaizar Ravindra Elzian Farel Naren Vianzo Adriel Zavian Kalandra Rasyid Aksara Jefran Alfariz Kenzo Rayden Denzel Arvian Zevran Mahendra Rendra Azriel Gavriel Fathir Kaivan Zayriel Erlangga Revano Nazzar Althario Bimantara Reyhan Davian Arjuna Kairan Varel Zidan Rafka Elvano Yudhistira Faizal Jovarel Alzaki Raynald Daffa Zayrul Kavin Rasyan Nandito Arshaka Vino Zevano Fakhri Almer Rafzan Keivan Zulfikar Renzo Adhitya Jovan Arkan Farelino Gavino Naufan Zayrendra Kalvin Ravelio Elgan Farrel Azka Reynaldo Damar Alviano Zefanya Raka Kaysan Vardhan Jefri Arzaki Nizam Davero Rasyaka Elvanoir Zaykiel'.split(' ');
 const ASK_LIMIT = 5;
@@ -156,6 +156,8 @@ const avatarOf = a => {
 const ownerOn = db => Date.now() - (db.ownerSeen || 0) < 45000;
 const touch = db => { db.ownerSeen = Date.now(); db.touchOwner = true; };
 const OFFMSG = 'Owner sedang OFF, harap tunggu balasan secepatnya.';
+const pubs = c => c.msgs.map(m => Object.assign(pubMsg(m), { rd: m.f === 'u' ? m.id <= (c.oRead || 0) : m.id <= (c.uRead || 0) }));
+const markRead = (db, c, who) => { if (!c || !c.msgs.length) return; const mx = c.msgs[c.msgs.length - 1].id, f = who + 'Read'; if ((c[f] || 0) < mx) { c[f] = mx; db.dirty = true; } };
 const pubMsg = m => ({ id: m.id, f: m.f, t: m.t || '', img: m.img || '', at: m.at, auto: !!m.auto, order: m.order || null, ch: m.ch === 'b' ? 'b' : 'o' });
 function pushMsg(db, k, m) {
   const c = db.chats[k] || (db.chats[k] = { msgs: [], last: 0 });
@@ -173,6 +175,20 @@ const BOTMSG = 'Halo! Pesanmu sudah diteruskan ke owner. Mohon tunggu balasannya
 function autoBot(db, k) {
   const prev = [...db.chats[k].msgs].reverse().find(x => x.auto && x.ch === 'b');
   if (!prev || Date.now() - prev.at > 10 * 60e3) pushMsg(db, k, { f: 'o', ch: 'b', t: BOTMSG, auto: true, by: 'BXL Bot' });
+}
+function botAnswer(db, k, a, msg) {
+  const t = ' ' + String(msg).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const has = (...w) => w.some(x => t.includes(' ' + x));
+  const mine = db.orders.filter(o => o.user === k).slice(-3).reverse();
+  if (t.trim().split(' ').length <= 3 && t.trim().split(' ').some(w => ['halo', 'hai', 'hi', 'hallo', 'hello', 'assalamualaikum', 'permisi', 'p', 'test', 'tes', 'min'].includes(w))) return 'Halo ' + a.name + '! Aku BXL Bot. Aku bisa jawab soal cara beli, harga, stok, cara dapat poin, dan status pesananmu. Mau tanya apa?';
+  if (has('bukti', 'transfer', 'tf', 'struk', 'resi')) return 'Bukti pembelian dikirim otomatis ke chat Owner setelah kamu membeli. Kalau perlu kirim foto bukti lain, buka tab Owner lalu tekan ikon klip.';
+  if (has('owner', 'admin', 'nyxel', 'online', 'balas', 'lama')) return 'Status owner sekarang: ' + (ownerOn(db) ? 'ON (sedang membuka website)' : 'OFF') + '. Tulis pesanmu di tab Owner, owner akan membalas secepatnya.';
+  if (has('pesananku', 'pesanan saya', 'status pesanan', 'data produk', 'belum dapat', 'belum masuk', 'belum dikirim', 'mana datanya', 'order saya')) {
+    if (!mine.length) return 'Kamu belum punya pesanan. Pilih produk di menu Toko, lalu tekan Beli.';
+    return 'Pesanan terakhirmu:\n' + mine.map(o => '• ' + o.name + ' (' + o.price + ' poin) - ' + (db.pdata[(db.products.find(p => o.name.startsWith(p.name)) || {}).id] ? 'data dikirim BOT, lihat di atas' : 'menunggu dikirim owner lewat tab Owner')).join('\n');
+  }
+  if (has('poinku', 'poin saya', 'sisa poin', 'saldo saya')) return 'Poinmu sekarang ' + a.points + ' poin.';
+  return autoAnswer(db, msg, '');
 }
 function notify(db, name, t) {
   db.notif.push({ id: ++db.nseq, at: Date.now(), text: t });
@@ -195,6 +211,7 @@ function rekey(db, a, key, nk) {
   db.codes.forEach(c => { c.used = c.used.map(u => u === key ? nk : u); });
   db.top = db.top.map(t => t === key ? nk : t);
 }
+const secLog = (db, ev, who) => { (db.sec || (db.sec = [])).push({ at: Date.now(), ev, who: String(who || '').slice(0, 40) }); if (db.sec.length > 150) db.sec.splice(0, db.sec.length - 150); db.dirty = true; };
 const find = (db, n) => { const k = getName(n).toLowerCase(); return Object.prototype.hasOwnProperty.call(db.accounts, k) ? db.accounts[k] : null; };
 const devHash = req => {
   const d = String(req.headers['x-device'] || '');
@@ -220,6 +237,7 @@ function owner(req, db) {
 function signIn(db, a, dev) {
   const token = rid();
   a.dev = dev; a.sess = sha(token); a.sessAt = Date.now(); delete a.req;
+  if (a.owner) secLog(db, 'login berhasil', a.name);
   db.dirty = true;
   return { session: a.name.toLowerCase() + ':' + token };
 }
@@ -229,6 +247,10 @@ function board(db) {
   const rest = all.filter(a => !picked.includes(a));
   const ranked = [0, 1, 2].map(i => picked[i] || rest.shift()).filter(Boolean).concat(rest);
   return ranked.map(a => Object.assign({ name: a.name, points: score(a) }, badge(a)));
+}
+function crew(db) {
+  return Object.values(db.accounts).filter(a => a.owner).sort((x, y) => (x.co ? 1 : 0) - (y.co ? 1 : 0))
+    .map(a => ({ name: a.name, role: a.co ? 'co' : 'owner', av: avatarOf(a), frame: a.frame || '', title: a.title || '', verified: true }));
 }
 const me = (db, k) => {
   const a = db.accounts[k];
@@ -351,7 +373,7 @@ const api = {
     if (body.frame !== undefined) {
       if (!a.owner) fail('Bingkai khusus owner.', 403);
       frame = String(body.frame);
-      if (frame && !/^f[1-3]$/.test(frame)) fail('Bingkai tidak tersedia.');
+      if (frame && !/^f[1-6]$/.test(frame)) fail('Bingkai tidak tersedia.');
     }
     if (body.avatarImg) {
       if (!a.owner) fail('Foto dari galeri khusus owner.', 403);
@@ -397,8 +419,9 @@ const api = {
       return { owner: true, list, ownerOn: true };
     }
     const c = db.chats[k];
+    markRead(db, c, 'u');
     const o = Object.values(db.accounts).find(x => x.owner && !x.co);
-    return { msgs: c ? c.msgs.map(pubMsg) : [], ownerOn: ownerOn(db), host: o ? { name: o.name, av: avatarOf(o), frame: o.frame || '' } : null };
+    return { msgs: c ? pubs(c) : [], ownerOn: ownerOn(db), host: o ? { name: o.name, av: avatarOf(o), frame: o.frame || '' } : null };
   },
   'POST /api/chat/thread'(req, body, files, db) {
     const [, a] = auth(req, db);
@@ -406,7 +429,8 @@ const api = {
     touch(db);
     const key = String(body.key || ''), t = db.accounts[key], c = db.chats[key];
     if (!t || t.owner) fail('Percakapan tidak ditemukan.');
-    return { name: t.name, av: avatarOf(t), msgs: c ? c.msgs.map(pubMsg) : [], ownerOn: true };
+    markRead(db, c, 'o');
+    return { name: t.name, av: avatarOf(t), msgs: c ? pubs(c) : [], ownerOn: true };
   },
   'POST /api/chat/ping'(req, body, files, db) {
     const [, a] = auth(req, db);
@@ -416,23 +440,60 @@ const api = {
   'POST /api/chat/send'(req, body, files, db) {
     const [k, a] = auth(req, db);
     blocked(db, a);
-    const msg = text(body.text, 500), img = body.img ? image(body.img, '', files) : '';
+    const msg = text(body.text, 4000), img = body.img ? image(body.img, '', files) : '';
     if (!msg && !img) fail('Pesan kosong.');
     if (a.owner) {
       const key = String(body.key || ''), t = db.accounts[key];
       if (!t || t.owner) fail('Percakapan tidak ditemukan.');
       touch(db);
+      markRead(db, db.chats[key], 'o');
       const ch = body.ch === 'b' ? 'b' : 'o';
       pushMsg(db, key, { f: 'o', ch, t: msg, img, by: ch === 'b' ? 'BXL Bot' : a.name });
-      return { msgs: db.chats[key].msgs.map(pubMsg), ownerOn: true };
+      return { msgs: pubs(db.chats[key]), ownerOn: true };
     }
     const c = db.chats[k];
     if (c && c.msgs.filter(m => m.f === 'u' && Date.now() - m.at < 60e3).length >= 12) fail('Terlalu cepat, tunggu sebentar.', 429);
     const ch = body.ch === 'b' ? 'b' : 'o';
+    markRead(db, c, 'u');
     pushMsg(db, k, { f: 'u', ch, t: msg, img });
     notify(db, a.name, 'Chat baru dari ' + a.name + (ch === 'b' ? ' (ke BOT)' : '') + ': ' + (msg || 'Foto') .slice(0, 80) + '. Buka bxl.web.id');
-    if (ch === 'b') autoBot(db, k); else autoOff(db, k);
-    return { msgs: db.chats[k].msgs.map(pubMsg), ownerOn: ownerOn(db) };
+    if (ch === 'b') {
+      let ans = ''; try { ans = msg ? botAnswer(db, k, a, msg) : ''; } catch (e) { ans = ''; }
+      if (ans) pushMsg(db, k, { f: 'o', ch: 'b', by: 'BXL Bot', t: ans }); else autoBot(db, k);
+    } else autoOff(db, k);
+    return { msgs: pubs(db.chats[k]), ownerOn: ownerOn(db) };
+  },
+  'GET /api/owner/security'(req, body, files, db) {
+    owner(req, db);
+    return {
+      checks: [
+        { ok: String(process.env.OWNER_PASSWORD || '').length >= 12, t: 'Password owner di Vercel (OWNER_PASSWORD, min. 12 huruf)' },
+        { ok: String(process.env.BOT_API_KEY || '').length >= 20, t: 'Kunci API bot (BOT_API_KEY, min. 20 huruf)' },
+        { ok: true, t: 'Password disimpan terenkripsi (scrypt), tidak bisa dilihat siapa pun' },
+        { ok: true, t: 'Satu akun satu HP, login HP baru harus disetujui' },
+        { ok: true, t: 'Akun terkunci 15 menit setelah 5 kali salah password' },
+        { ok: true, t: 'Batas percobaan login/daftar per perangkat (anti tebak password)' },
+        { ok: true, t: 'Header keamanan aktif (anti iframe, anti sniff, HTTPS paksa)' }
+      ],
+      log: [...(db.sec || [])].reverse().slice(0, 80)
+    };
+  },
+  'POST /api/password'(req, body, files, db) {
+    const [, a] = auth(req, db);
+    if (a.owner && !a.co) fail('Password owner utama diganti lewat OWNER_PASSWORD di Vercel.');
+    const np = String(body.password || '');
+    if (!checkPw(String(body.old || '').slice(0, 72), a.pass)) fail('Password lama salah.');
+    if (np.length < 6 || np.length > 72) fail('Password baru minimal 6 karakter.');
+    a.pass = hashPw(np);
+    if (a.owner) secLog(db, 'password diganti', a.name);
+    db.dirty = true;
+    return {};
+  },
+  'POST /api/logout-all'(req, body, files, db) {
+    const [, a] = auth(req, db);
+    delete a.sess; db.dirty = true;
+    if (a.owner) secLog(db, 'keluar semua sesi', a.name);
+    return {};
   },
   'GET /api/owner/pdata'(req, body, files, db) {
     owner(req, db);
@@ -507,7 +568,7 @@ const api = {
     const [k, a] = auth(req, db);
     let bonus = 0;
     if (a.bonus && a.lastBonus !== today()) { a.lastBonus = today(); earn(a, bonus = BONUS); db.dirty = true; }
-    return { now: Date.now(), closed: closedInfo(db), lock: lockInfo(db), team: Object.values(db.accounts).filter(x => x.cs).map(x => x.name), v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), bonus };
+    return { now: Date.now(), closed: closedInfo(db), lock: lockInfo(db), team: Object.values(db.accounts).filter(x => x.cs).map(x => x.name), v: db.v, settings: db.settings, products: db.products, me: me(db, k), board: board(db), crew: crew(db), bonus };
   },
   'POST /api/redeem'(req, body, files, db) {
     const [k, a] = auth(req, db);
@@ -541,9 +602,10 @@ const api = {
     const order = { id: 'BXL-' + crypto.randomBytes(4).toString('hex').toUpperCase(), user: k, req: reqId,
       buyer: a.name, name: p.name + (p.variants.length > 1 ? ' (' + v.name + ')' : ''), price, date: Date.now() };
     db.orders.push(order);
-    pushMsg(db, k, { f: 'u', t: 'Halo, saya membeli ' + order.name + ' seharga ' + price + ' poin.', order: { id: order.id, name: order.name, price } });
+    pushMsg(db, k, { f: 'u', t: 'Halo, saya membeli ' + order.name + ' seharga ' + price + ' poin.', order: { id: order.id, name: order.name, price, at: order.date, left: a.points } });
     notify(db, a.name, 'Pesanan baru: ' + a.name + ' membeli ' + order.name + ' (' + price + ' poin). Buka bxl.web.id');
     const pd = db.pdata[p.id], delivered = !!(pd && pd.text);
+    if (delivered) pushMsg(db, k, { f: 'o', t: 'Data produk sudah dikirim oleh BOT. Buka tab BOT untuk melihatnya.', auto: true });
     if (delivered) pushMsg(db, k, { f: 'o', ch: 'b', by: 'BXL Bot', t: 'Terima kasih sudah membeli ' + order.name + '!\n\nBerikut data produkmu:\n' + pd.text });
     else {
       pushMsg(db, k, { f: 'o', t: 'Data produk belum diatur otomatis. Owner akan mengirimkannya lewat chat ini.', auto: true });
@@ -652,7 +714,16 @@ const api = {
     return {};
   }
 };
-
+// catat semua aksi owner (log keamanan)
+for (const key of Object.keys(api)) {
+  if (!/^POST \/api\/owner\//.test(key)) continue;
+  const f = api[key];
+  api[key] = function (req, body, files, db) {
+    const r = f.apply(this, arguments);
+    try { const [, a] = auth(req, db); secLog(db, 'owner: ' + key.slice(16), a.name); } catch (e) {}
+    return r;
+  };
+}
 async function run(req, body, route) {
   const fn = api[req.method + ' /api/' + route];
   if (!fn) fail('Tidak ditemukan', 404);
@@ -660,10 +731,13 @@ async function run(req, body, route) {
   const limits = { redeem: ['r', 8], login: ['l', 8], register: ['g', 6], 'bot/code': ['b', 10], 'bot/notifs': ['n', 40] }[route];
   const key = limits && 'bxl:salah:' + limits[0] + ':' + ip;
   if (key && Number(await redis('GET', key)) >= limits[1]) fail('Terlalu banyak salah. Tunggu 1 menit.', 429);
+const lockKey = route === 'login' ? 'bxl:lock:' + String(body.name || '').toLowerCase().replace(/[^a-z0-9_ ]/g, '').slice(0, 40) : '';
+  if (lockKey && Number(await redis('GET', lockKey)) >= 5) fail('Terlalu banyak password salah. Coba lagi 15 menit lagi.', 429);
   try {
     for (let i = 0; i < 12; i++) {
       const { db, rev } = await load(), files = [];
       const out = fn(req, body, files, db);
+      if (lockKey && out && out.session) await redis('DEL', lockKey);
       if (db.touchOwner) { delete db.touchOwner; await redis('SET', 'bxl:owner:seen', String(Date.now()), 'EX', 90); }
       if (route === 'register') await redis('INCR', key), await redis('EXPIRE', key, 600);
       if (!db.dirty) return out;
@@ -675,6 +749,7 @@ async function run(req, body, route) {
     fail('Server sedang ramai, coba lagi.', 503);
   } catch (e) {
     if (e.limit) { await redis('INCR', key); await redis('EXPIRE', key, 60); }
+    if (e.limit === 'l' && lockKey) { await redis('INCR', lockKey); await redis('EXPIRE', lockKey, 900); }
     throw e;
   }
 }
